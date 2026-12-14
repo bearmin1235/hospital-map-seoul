@@ -48,6 +48,10 @@
   .tile .v { font-size:20px; font-weight:700; margin-top:2px; }
   .tile .s { font-size:11px; color:var(--muted); }
   .more { margin-top:8px; }
+  .hn { color:var(--ink); cursor:pointer; }
+  a.hn { color:#0b6b8a; text-decoration:none; font-weight:600; }
+  a.hn:hover, span.hn:hover { text-decoration:underline; }
+  a.hn .ext { font-size:11px; margin-left:3px; color:#7a8a85; }
   .warn { background:#fff7e6; border:1px solid #f1d59a; color:#7a5a12; border-radius:8px; padding:8px 10px; font-size:12px; margin:8px 0; }
   footer { font-size:12px; color:var(--muted); padding:8px 0 40px; line-height:1.7; }
   .tt b { font-size:13px; }
@@ -102,6 +106,7 @@
     </section>
     <section class="card">
       <h2 id="listTitle">병원 목록</h2>
+      <div class="note">기관명을 누르면 위 지도에서 위치를 보여 줍니다. 파란색 이름은 심평원에 등록된 홈페이지를 새 탭으로 엽니다.</div>
       <div class="scroll"><table id="hospTbl"></table></div>
       <div class="more" id="moreBox"></div>
     </section>
@@ -188,6 +193,8 @@
     }).join('');
   }
   document.addEventListener('click', function (e) {
+    var hn = e.target.closest('.hn');
+    if (hn) { focusItem(parseInt(hn.dataset.i, 10)); return; }
     var b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.h) { st.h = b.dataset.h; st.listN = 200; render(true); }
@@ -202,7 +209,7 @@
   });
 
   // ----- 지도
-  var map = null, layer = null, canvas = null;
+  var map = null, layer = null, canvas = null, markers = {}, hl = null;
   if (window.L) {
     var h0 = hosp(st.h);
     map = L.map('map', { scrollWheelZoom: false, preferCanvas: true }).setView([h0.lat, h0.lon], 13);
@@ -237,6 +244,7 @@
     if (!map) { $('legend').innerHTML = legend; return; }
     if (layer) map.removeLayer(layer);
     layer = L.layerGroup().addTo(map);
+    markers = {}; hl = null;
     var fr = (D.fractions[st.h] || {})[String(r)] || {};
     if (st.fill) {
       var codes = Object.keys(fr), vals = [];
@@ -254,15 +262,25 @@
         GREENS.map(function (g, i) { return '<span><span class="sw" style="background:' + g + '"></span>' + (i === 0 ? '낮음' : (i === GREENS.length - 1 ? '높음' : '')) + '</span>'; }).join('');
     }
     L.circle([h.lat, h.lon], { radius: r, color: '#b03a2e', weight: 2, fill: false }).addTo(layer);
-    items(st.h).forEach(function (it) {
+    items(st.h).forEach(function (it, i) {
       if (it.self || it.d > r || !st.show[it.t]) return;
-      L.circleMarker([it.la, it.lo], { renderer: canvas, radius: it.t === 'clinic' ? 3.5 : 6, color: '#fff', weight: 1, fillColor: TYPE[it.t].color, fillOpacity: 0.95 })
+      markers[i] = L.circleMarker([it.la, it.lo], { renderer: canvas, radius: it.t === 'clinic' ? 3.5 : 6, color: '#fff', weight: 1, fillColor: TYPE[it.t].color, fillOpacity: 0.95 })
         .bindPopup('<b>' + esc(it.n) + '</b><br>' + TYPE[it.t].label + ' · ' + fmt(it.d) + 'm<br>' + esc(it.a)).addTo(layer);
     });
     L.circleMarker([h.lat, h.lon], { radius: 10, color: '#fff', weight: 2, fillColor: '#c0392b', fillOpacity: 1 })
       .bindTooltip(esc(h.label) + '<br>' + esc(h.addr)).addTo(layer);
     if (fit) map.fitBounds(L.latLng(h.lat, h.lon).toBounds(r * 2), { padding: [20, 20] });
     $('legend').innerHTML = legend;
+  }
+  function focusItem(i) {
+    var it = items(st.h)[i];
+    if (!it || !map) return;
+    if (hl) layer.removeLayer(hl);
+    hl = L.circleMarker([it.la, it.lo], { radius: 16, color: '#e74c3c', weight: 3, fill: false, interactive: false }).addTo(layer);
+    map.setView([it.la, it.lo], Math.max(map.getZoom(), 16));
+    if (markers[i]) markers[i].openPopup();
+    var el = $('map');
+    if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   // ----- 표와 차트
@@ -298,8 +316,9 @@
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="연령대 성별 인구">';
     svg += '<text x="' + (mid - 40) + '" y="14" text-anchor="end" font-size="12" fill="#4a78b5" font-weight="700">남자 ' + fmt(s.m) + '</text>';
     svg += '<text x="' + (mid + 40) + '" y="14" font-size="12" fill="#c25a6b" font-weight="700">여자 ' + fmt(s.f) + '</text>';
-    for (var i = 0; i < labels.length; i++) {
-      var y = top + i * rowH, wm = m[i] / mx * half, wf = f[i] / mx * half;
+    for (var k = 0; k < labels.length; k++) {
+      var i = labels.length - 1 - k;
+      var y = top + k * rowH, wm = m[i] / mx * half, wf = f[i] / mx * half;
       svg += '<rect x="' + (mid - 34 - wm) + '" y="' + (y + 4) + '" width="' + wm + '" height="' + (rowH - 9) + '" fill="#6d95c9" rx="2"></rect>';
       svg += '<rect x="' + (mid + 34) + '" y="' + (y + 4) + '" width="' + wf + '" height="' + (rowH - 9) + '" fill="#e08a98" rx="2"></rect>';
       svg += '<text x="' + mid + '" y="' + (y + 17) + '" text-anchor="middle" font-size="11" fill="#35443f">' + labels[i] + '</text>';
@@ -310,13 +329,18 @@
   }
   function renderList() {
     var h = hosp(st.h);
-    var list = items(st.h).filter(function (it) { return !it.self && it.d <= st.r && st.show[it.t]; });
+    var all = items(st.h), list = [];
+    all.forEach(function (it, i) { if (!it.self && it.d <= st.r && st.show[it.t]) list.push([i, it]); });
     $('listTitle').innerHTML = '병원 목록<small>' + esc(h.label) + ' ' + km(st.r) + ' · ' + fmt(list.length) + '곳 · 가까운 순</small>';
-    var rows = list.slice(0, st.listN).map(function (it) {
-      return '<tr><td class="l">' + esc(it.n) + '</td><td><span class="dot" style="background:' + TYPE[it.t].color + '"></span> ' + TYPE[it.t].label + '</td><td>' + fmt(it.d) + 'm</td><td class="l">' + esc(it.a) + '</td></tr>';
+    var rows = list.slice(0, st.listN).map(function (p) {
+      var i = p[0], it = p[1];
+      var name = (it.u && /^https?:\/\//i.test(it.u))
+        ? '<a class="hn" data-i="' + i + '" href="' + esc(it.u) + '" target="_blank" rel="noopener noreferrer" title="홈페이지 새 탭으로 열기">' + esc(it.n) + '<span class="ext">↗</span></a>'
+        : '<span class="hn" data-i="' + i + '" title="지도에서 위치 보기">' + esc(it.n) + '</span>';
+      return '<tr><td class="l">' + name + '</td><td><span class="dot" style="background:' + TYPE[it.t].color + '"></span> ' + TYPE[it.t].label + '</td><td>' + fmt(it.d) + 'm</td><td class="l">' + esc(it.a) + '</td></tr>';
     }).join('');
     $('hospTbl').innerHTML = '<thead><tr><th>기관명</th><th>종별</th><th>거리</th><th class="l">주소</th></tr></thead><tbody>' +
-      (rows || '<tr><td class="l" colspan="4">' + (items(st.h).length ? '조건에 맞는 기관이 없습니다.' : '병원 자료 수집 전입니다. 자동 갱신 첫 실행이 끝나면 표시됩니다.') + '</td></tr>') + '</tbody>';
+      (rows || '<tr><td class="l" colspan="4">' + (all.length ? '조건에 맞는 기관이 없습니다.' : '병원 자료 수집 전입니다. 자동 갱신 첫 실행이 끝나면 표시됩니다.') + '</td></tr>') + '</tbody>';
     $('moreBox').innerHTML = list.length > st.listN ? '<button class="pill" id="moreBtn">더 보기 (' + fmt(list.length - st.listN) + '곳 남음)</button>' : '';
   }
   function renderCompare() {
