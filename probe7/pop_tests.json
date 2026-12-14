@@ -9,5 +9,71 @@
   },
   "status": 200,
   "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"3\",\n        \"totalCount\": \"0\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NODATA_ERROR\"\n    },\n    \"items\": \"\"\n}}"
+ },
+ {
+  "test": "행정동API 서울 lv3 Ppltn/selectAdmmSexdAgePpltn",
+  "params": {
+   "admmCd": "1100000000",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 3
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"3\",\n        \"totalCount\": \"0\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NODATA_ERROR\"\n    },\n    \"items\": \"\"\n}}"
+ },
+ {
+  "test": "행정동API 종로구 lv3 Ppltn/selectAdmmSexdAgePpltn",
+  "params": {
+   "admmCd": "1111000000",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 3
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"0\",\n        \"totalCount\": \"17\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NORMAL_SERVICE\"\n    },\n    \"items\": {\"item\": [\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"820\",\n            \"feml40AgeNmprCnt\": \"923\",\n            \"male80AgeNmprCnt\": \"228\",\n            \"male20AgeNmprCnt\": \"572\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"10567\",\n            \"feml0AgeNmprCnt\": \"214\",\n            \"male40AgeNmprCnt\": \"703\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"30\",\n            \"dongNm\": \"청운효자동\",\n            \"feml10AgeNmprCnt\": \"456\",\n            \"feml50AgeNmprCnt\": \"1013\",\n            \"male10AgeNmprCnt\": \"492\",\n            \"feml100AgeNmprCnt\": \"1\",\n            \"feml90AgeNmprCnt\": \"75\",\n            \"male30AgeNmprCnt\": \"688\",\n            \"feml20AgeNmprCnt\": \"588\",\n            \"feml60AgeNmprCnt\": \"778\",\n            \"femlNmprCnt\": \"5790\",\n            \"feml30AgeNmprCnt\": \"829\",\n            \"male0AgeNmprCnt\": \"228\",\n            \"feml80AgeNmprCnt\": \"360\",\n            \"male100AgeNmprCnt\": \"2\",\n            \"maleNmprCnt\": \"4777\",\n            \"sggNm\": \"종로구\",\n            \"male60AgeNmprCnt\": \"634\",\n            \"male70AgeNmprCnt\": \"380\",\n            \"feml70AgeNmprCnt\": \"553\",\n            \"admmCd\": \"1111051500\",\n            \"statsYm\": \"202611\"\n        },\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"644\",\n            \"feml40AgeNmprCnt\": \"782\",\n            \"male80AgeNmprCnt\": \"204\",\n            \"male20AgeNmprCnt\": \"404\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"8793\",\n            \"feml0AgeNmprCnt\": \"171\",\n            \"male40AgeNmprCnt\": \"572\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"49\",\n            \"dongNm\": \"사직동\",\n            \"feml10AgeNmprCnt\": \"324\",\n            \"feml50AgeNmprCnt\": \"818\",\n            \"male10AgeNmprCnt\": \"272\",\n            \"feml100AgeNmprCnt\": \"1\",\n            \"feml90AgeNmprCnt\": \"66\",\n            \"male30AgeNmprCnt\": \"620\",\n            \"feml20AgeNmprCnt\": \"552\",\n            \"feml60AgeNmprCnt\": \"698\",\n            \"femlNmprCnt\": \"4911\",\n            \"feml30AgeNmprCnt\": \"768\",\n            \"male0AgeNmprCnt\": \"192\",\n            \"feml80AgeNmprCnt\": \"286\",\n            \"male100AgeNmprCnt\": \"3\",\n            \"maleNmprCnt\": \"3882\",\n            \"sggNm\": \"종로구\",\n            \"male60AgeNmprCnt\": \"586\",\n            \"male70AgeNmprCnt\": \"336\",\n            \"feml70AgeNmprCnt\": \"445\",\n            \"admmCd\": \"1111053000\",\n            \"statsYm\": \"202611\"\n        },\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"146\",\n            \"feml40AgeNmprCnt\": \"151\",\n            \"male80AgeNmprCnt\": \"52\",\n            \"male20AgeNmprCnt\": \"108\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"1991\",\n            \"feml0AgeNmprCnt\": \"32\",\n            \"male40AgeNmprCnt\": \"132\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"9\",\n            \"dongNm\": \"삼청동\",\n            \""
+ },
+ {
+  "test": "행정동API 청운효자동 lv3 Ppltn/selectAdmmSexdAgePpltn",
+  "params": {
+   "admmCd": "1111051500",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 3
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"0\",\n        \"totalCount\": \"17\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NORMAL_SERVICE\"\n    },\n    \"items\": {\"item\": [\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"820\",\n            \"feml40AgeNmprCnt\": \"923\",\n            \"male80AgeNmprCnt\": \"228\",\n            \"male20AgeNmprCnt\": \"572\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"10567\",\n            \"feml0AgeNmprCnt\": \"214\",\n            \"male40AgeNmprCnt\": \"703\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"30\",\n            \"dongNm\": \"청운효자동\",\n            \"feml10AgeNmprCnt\": \"456\",\n            \"feml50AgeNmprCnt\": \"1013\",\n            \"male10AgeNmprCnt\": \"492\",\n            \"feml100AgeNmprCnt\": \"1\",\n            \"feml90AgeNmprCnt\": \"75\",\n            \"male30AgeNmprCnt\": \"688\",\n            \"feml20AgeNmprCnt\": \"588\",\n            \"feml60AgeNmprCnt\": \"778\",\n            \"femlNmprCnt\": \"5790\",\n            \"feml30AgeNmprCnt\": \"829\",\n            \"male0AgeNmprCnt\": \"228\",\n            \"feml80AgeNmprCnt\": \"360\",\n            \"male100AgeNmprCnt\": \"2\",\n            \"maleNmprCnt\": \"4777\",\n            \"sggNm\": \"종로구\",\n            \"male60AgeNmprCnt\": \"634\",\n            \"male70AgeNmprCnt\": \"380\",\n            \"feml70AgeNmprCnt\": \"553\",\n            \"admmCd\": \"1111051500\",\n            \"statsYm\": \"202611\"\n        },\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"644\",\n            \"feml40AgeNmprCnt\": \"782\",\n            \"male80AgeNmprCnt\": \"204\",\n            \"male20AgeNmprCnt\": \"404\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"8793\",\n            \"feml0AgeNmprCnt\": \"171\",\n            \"male40AgeNmprCnt\": \"572\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"49\",\n            \"dongNm\": \"사직동\",\n            \"feml10AgeNmprCnt\": \"324\",\n            \"feml50AgeNmprCnt\": \"818\",\n            \"male10AgeNmprCnt\": \"272\",\n            \"feml100AgeNmprCnt\": \"1\",\n            \"feml90AgeNmprCnt\": \"66\",\n            \"male30AgeNmprCnt\": \"620\",\n            \"feml20AgeNmprCnt\": \"552\",\n            \"feml60AgeNmprCnt\": \"698\",\n            \"femlNmprCnt\": \"4911\",\n            \"feml30AgeNmprCnt\": \"768\",\n            \"male0AgeNmprCnt\": \"192\",\n            \"feml80AgeNmprCnt\": \"286\",\n            \"male100AgeNmprCnt\": \"3\",\n            \"maleNmprCnt\": \"3882\",\n            \"sggNm\": \"종로구\",\n            \"male60AgeNmprCnt\": \"586\",\n            \"male70AgeNmprCnt\": \"336\",\n            \"feml70AgeNmprCnt\": \"445\",\n            \"admmCd\": \"1111053000\",\n            \"statsYm\": \"202611\"\n        },\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"146\",\n            \"feml40AgeNmprCnt\": \"151\",\n            \"male80AgeNmprCnt\": \"52\",\n            \"male20AgeNmprCnt\": \"108\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"1991\",\n            \"feml0AgeNmprCnt\": \"32\",\n            \"male40AgeNmprCnt\": \"132\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"9\",\n            \"dongNm\": \"삼청동\",\n            \""
+ },
+ {
+  "test": "행정동API 서울 lv3 .kr/1741000/admmSexdAgePpltn",
+  "params": {
+   "admmCd": "1100000000",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 3
+  },
+  "status": -1,
+  "head": "요청 실패: RemoteDisconnected('Remote end closed connection without response')"
+ },
+ {
+  "test": "행정동API 종로구 lv3 .kr/1741000/admmSexdAgePpltn",
+  "params": {
+   "admmCd": "1111000000",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 3
+  },
+  "status": -1,
+  "head": "요청 실패: RemoteDisconnected('Remote end closed connection without response')"
+ },
+ {
+  "test": "행정동API 청운효자동 lv3 .kr/1741000/admmSexdAgePpltn",
+  "params": {
+   "admmCd": "1111051500",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 3
+  },
+  "status": -1,
+  "head": "요청 실패: RemoteDisconnected('Remote end closed connection without response')"
  }
 ]
