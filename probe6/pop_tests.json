@@ -1,0 +1,101 @@
+[
+ {
+  "test": "문서 예시값",
+  "params": {
+   "stdgCd": "1111014000",
+   "srchFrYm": "202210",
+   "srchToYm": "202210",
+   "lv": 4
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"0\",\n        \"totalCount\": \"23\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NORMAL_SERVICE\"\n    },\n    \"items\": {\"item\": [\n        {\n            \"tong\": \"1\",\n            \"male50AgeNmprCnt\": \"3\",\n            \"feml40AgeNmprCnt\": \"7\",\n            \"male80AgeNmprCnt\": \"3\",\n            \"male20AgeNmprCnt\": \"2\",\n            \"stdgNm\": \"삼청동\",\n            \"ban\": \"1\",\n            \"totNmprCnt\": \"60\",\n            \"feml0AgeNmprCnt\": \"1\",\n            \"male40AgeNmprCnt\": \"4\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"0\",\n            \"dongNm\": \"삼청동\",\n            \"feml10AgeNmprCnt\": \"1\",\n            \"feml50AgeNmprCnt\": \"2\",\n            \"male10AgeNmprCnt\": \"4\",\n            \"feml100AgeNmprCnt\": \"0\",\n            \"feml90AgeNmprCnt\": \"0\",\n            \"male30AgeNmprCnt\": \"2\",\n            \"feml20AgeNmprCnt\": \"2\",\n            \"feml60AgeNmprCnt\": \"5\",\n            \"femlNmprCnt\": \"29\",\n            \"stdgCd\": \"1111014000\",\n            \"feml30AgeNmprCnt\": \"3\",\n            \"male0AgeNmprCnt\": \"4\",\n            \"feml80AgeNmprCnt\": \"3\",\n            \"male100AgeNmprCnt\": \"0\",\n            \"maleNmprCnt\": \"31\",\n            \"sggNm\": \"종로구\",\n            \"male60AgeNmprCnt\": \"5\",\n            \"male70AgeNmprCnt\": \"4\",\n            \"feml70AgeNmprCnt\": \"5\",\n            \"admmCd\": \"1111054000\",\n            \"statsYm\": \"202210\"\n        },\n        {\n            \"tong\": \"1\",\n            \"male50AgeNmprCnt\": \"1\",\n            \"feml40Ag"
+ },
+ {
+  "test": "서울 lv1 202611",
+  "params": {
+   "stdgCd": "1100000000",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 1
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"0\",\n        \"totalCount\": \"16\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NORMAL_SERVICE\"\n    },\n    \"items\": {\"item\": [\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"714116\",\n            \"feml40AgeNmprCnt\": \"682986\",\n            \"male80AgeNmprCnt\": \"157370\",\n            \"male20AgeNmprCnt\": \"562496\",\n            \"stdgNm\": \"\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"9267084\",\n            \"feml0AgeNmprCnt\": \"218484\",\n            \"male40AgeNmprCnt\": \"665639\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"17603\",\n            \"dongNm\": \"\",\n            \"feml10AgeNmprCnt\": \"347624\",\n            \"feml50AgeNmprCnt\": \"741636\",\n            \"male10AgeNmprCnt\": \"361539\",\n            \"feml100AgeNmprCnt\": \"1179\",\n            \"feml90AgeNmprCnt\": \"42670\",\n            \"male30AgeNmprCnt\": \"735364\",\n            \"feml20AgeNmprCnt\": \"646417\",\n            \"feml60AgeNmprCnt\": \"686858\",\n            \"femlNmprCnt\": \"4809905\",\n            \"stdgCd\": \"1100000000\",\n            \"liNm\": \"\",\n            \"feml30AgeNmprCnt\": \"739281\",\n            \"male0AgeNmprCnt\": \"230593\",\n            \"feml80AgeNmprCnt\": \"227159\",\n            \"male100AgeNmprCnt\": \"307\",\n            \"maleNmprCnt\": \"4457179\",\n            \"sggNm\": \"\",\n            \"male60AgeNmprCnt\": \"624012\",\n            \"male70AgeNmprCnt\": \"388140\",\n            \"feml70AgeNmprCnt\": \"475611\",\n            \"admmCd\": \"\",\n            \"st"
+ },
+ {
+  "test": "서울 lv2 202611",
+  "params": {
+   "stdgCd": "1100000000",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 2
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"0\",\n        \"totalCount\": \"25\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NORMAL_SERVICE\"\n    },\n    \"items\": {\"item\": [\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"10861\",\n            \"feml40AgeNmprCnt\": \"9283\",\n            \"male80AgeNmprCnt\": \"2762\",\n            \"male20AgeNmprCnt\": \"8922\",\n            \"stdgNm\": \"\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"135392\",\n            \"feml0AgeNmprCnt\": \"2363\",\n            \"male40AgeNmprCnt\": \"8491\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"428\",\n            \"dongNm\": \"\",\n            \"feml10AgeNmprCnt\": \"4539\",\n            \"feml50AgeNmprCnt\": \"11412\",\n            \"male10AgeNmprCnt\": \"4368\",\n            \"feml100AgeNmprCnt\": \"29\",\n            \"feml90AgeNmprCnt\": \"884\",\n            \"male30AgeNmprCnt\": \"9984\",\n            \"feml20AgeNmprCnt\": \"10523\",\n            \"feml60AgeNmprCnt\": \"10431\",\n            \"femlNmprCnt\": \"70673\",\n            \"stdgCd\": \"1111000000\",\n            \"liNm\": \"\",\n            \"feml30AgeNmprCnt\": \"9995\",\n            \"male0AgeNmprCnt\": \"2479\",\n            \"feml80AgeNmprCnt\": \"4226\",\n            \"male100AgeNmprCnt\": \"13\",\n            \"maleNmprCnt\": \"64719\",\n            \"sggNm\": \"종로구\",\n            \"male60AgeNmprCnt\": \"10403\",\n            \"male70AgeNmprCnt\": \"6008\",\n            \"feml70AgeNmprCnt\": \"6988\",\n            \"admmCd\": \"\",\n            \"statsYm\": \"202611\"\n        },\n        {\n  "
+ },
+ {
+  "test": "서울 lv3 202611",
+  "params": {
+   "stdgCd": "1100000000",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 3
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"3\",\n        \"totalCount\": \"0\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NODATA_ERROR\"\n    },\n    \"items\": \"\"\n}}"
+ },
+ {
+  "test": "서울 lv3 202610",
+  "params": {
+   "stdgCd": "1100000000",
+   "srchFrYm": "202610",
+   "srchToYm": "202610",
+   "lv": 3
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"3\",\n        \"totalCount\": \"0\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NODATA_ERROR\"\n    },\n    \"items\": \"\"\n}}"
+ },
+ {
+  "test": "서울 lv3 202609",
+  "params": {
+   "stdgCd": "1100000000",
+   "srchFrYm": "202609",
+   "srchToYm": "202609",
+   "lv": 3
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"3\",\n        \"totalCount\": \"0\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NODATA_ERROR\"\n    },\n    \"items\": \"\"\n}}"
+ },
+ {
+  "test": "종로구 lv3 202611",
+  "params": {
+   "stdgCd": "1111000000",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 3
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"0\",\n        \"totalCount\": \"83\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NORMAL_SERVICE\"\n    },\n    \"items\": {\"item\": [\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"193\",\n            \"feml40AgeNmprCnt\": \"179\",\n            \"male80AgeNmprCnt\": \"58\",\n            \"male20AgeNmprCnt\": \"135\",\n            \"stdgNm\": \"청운동\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"2223\",\n            \"feml0AgeNmprCnt\": \"47\",\n            \"male40AgeNmprCnt\": \"133\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"6\",\n            \"dongNm\": \"\",\n            \"feml10AgeNmprCnt\": \"104\",\n            \"feml50AgeNmprCnt\": \"203\",\n            \"male10AgeNmprCnt\": \"159\",\n            \"feml100AgeNmprCnt\": \"0\",\n            \"feml90AgeNmprCnt\": \"13\",\n            \"male30AgeNmprCnt\": \"133\",\n            \"feml20AgeNmprCnt\": \"97\",\n            \"feml60AgeNmprCnt\": \"160\",\n            \"femlNmprCnt\": \"1120\",\n            \"stdgCd\": \"1111010100\",\n            \"feml30AgeNmprCnt\": \"144\",\n            \"male0AgeNmprCnt\": \"69\",\n            \"feml80AgeNmprCnt\": \"74\",\n            \"male100AgeNmprCnt\": \"0\",\n            \"maleNmprCnt\": \"1103\",\n            \"sggNm\": \"종로구\",\n            \"male60AgeNmprCnt\": \"141\",\n            \"male70AgeNmprCnt\": \"76\",\n            \"feml70AgeNmprCnt\": \"99\",\n            \"admmCd\": \"\",\n            \"statsYm\": \"202611\"\n        },\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"101\","
+ },
+ {
+  "test": "청운동 lv7 202611",
+  "params": {
+   "stdgCd": "1111010100",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 7
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"0\",\n        \"totalCount\": \"1\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NORMAL_SERVICE\"\n    },\n    \"items\": {\"item\": {\n        \"tong\": \"\",\n        \"male50AgeNmprCnt\": \"193\",\n        \"feml40AgeNmprCnt\": \"179\",\n        \"male80AgeNmprCnt\": \"58\",\n        \"male20AgeNmprCnt\": \"135\",\n        \"stdgNm\": \"청운동\",\n        \"ban\": \"\",\n        \"totNmprCnt\": \"2223\",\n        \"feml0AgeNmprCnt\": \"47\",\n        \"male40AgeNmprCnt\": \"133\",\n        \"ctpvNm\": \"서울특별시\",\n        \"male90AgeNmprCnt\": \"6\",\n        \"dongNm\": \"\",\n        \"feml10AgeNmprCnt\": \"104\",\n        \"feml50AgeNmprCnt\": \"203\",\n        \"male10AgeNmprCnt\": \"159\",\n        \"feml100AgeNmprCnt\": \"0\",\n        \"feml90AgeNmprCnt\": \"13\",\n        \"male30AgeNmprCnt\": \"133\",\n        \"feml20AgeNmprCnt\": \"97\",\n        \"feml60AgeNmprCnt\": \"160\",\n        \"femlNmprCnt\": \"1120\",\n        \"stdgCd\": \"1111010100\",\n        \"feml30AgeNmprCnt\": \"144\",\n        \"male0AgeNmprCnt\": \"69\",\n        \"feml80AgeNmprCnt\": \"74\",\n        \"male100AgeNmprCnt\": \"0\",\n        \"maleNmprCnt\": \"1103\",\n        \"sggNm\": \"종로구\",\n        \"male60AgeNmprCnt\": \"141\",\n        \"male70AgeNmprCnt\": \"76\",\n        \"feml70AgeNmprCnt\": \"99\",\n        \"admmCd\": \"\",\n        \"statsYm\": \"202611\"\n    }}\n}}"
+ },
+ {
+  "test": "청운동 lv3 202611",
+  "params": {
+   "stdgCd": "1111010100",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 3
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"0\",\n        \"totalCount\": \"83\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NORMAL_SERVICE\"\n    },\n    \"items\": {\"item\": [\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"193\",\n            \"feml40AgeNmprCnt\": \"179\",\n            \"male80AgeNmprCnt\": \"58\",\n            \"male20AgeNmprCnt\": \"135\",\n            \"stdgNm\": \"청운동\",\n            \"ban\": \"\",\n            \"totNmprCnt\": \"2223\",\n            \"feml0AgeNmprCnt\": \"47\",\n            \"male40AgeNmprCnt\": \"133\",\n            \"ctpvNm\": \"서울특별시\",\n            \"male90AgeNmprCnt\": \"6\",\n            \"dongNm\": \"\",\n            \"feml10AgeNmprCnt\": \"104\",\n            \"feml50AgeNmprCnt\": \"203\",\n            \"male10AgeNmprCnt\": \"159\",\n            \"feml100AgeNmprCnt\": \"0\",\n            \"feml90AgeNmprCnt\": \"13\",\n            \"male30AgeNmprCnt\": \"133\",\n            \"feml20AgeNmprCnt\": \"97\",\n            \"feml60AgeNmprCnt\": \"160\",\n            \"femlNmprCnt\": \"1120\",\n            \"stdgCd\": \"1111010100\",\n            \"feml30AgeNmprCnt\": \"144\",\n            \"male0AgeNmprCnt\": \"69\",\n            \"feml80AgeNmprCnt\": \"74\",\n            \"male100AgeNmprCnt\": \"0\",\n            \"maleNmprCnt\": \"1103\",\n            \"sggNm\": \"종로구\",\n            \"male60AgeNmprCnt\": \"141\",\n            \"male70AgeNmprCnt\": \"76\",\n            \"feml70AgeNmprCnt\": \"99\",\n            \"admmCd\": \"\",\n            \"statsYm\": \"202611\"\n        },\n        {\n            \"tong\": \"\",\n            \"male50AgeNmprCnt\": \"101\","
+ }
+]
