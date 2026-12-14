@@ -204,7 +204,8 @@
   // ----- 지도
   var map = null, layer = null, canvas = null;
   if (window.L) {
-    map = L.map('map', { scrollWheelZoom: false, preferCanvas: true });
+    var h0 = hosp(st.h);
+    map = L.map('map', { scrollWheelZoom: false, preferCanvas: true }).setView([h0.lat, h0.lon], 13);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap 기여자' }).addTo(map);
     canvas = L.canvas({ padding: 0.3 });
   } else {
@@ -252,7 +253,7 @@
       legend += '<span style="margin-left:12px">색 기준(' + $('colorBy').selectedOptions[0].text + '):</span>' +
         GREENS.map(function (g, i) { return '<span><span class="sw" style="background:' + g + '"></span>' + (i === 0 ? '낮음' : (i === GREENS.length - 1 ? '높음' : '')) + '</span>'; }).join('');
     }
-    var circ = L.circle([h.lat, h.lon], { radius: r, color: '#b03a2e', weight: 2, fill: false }).addTo(layer);
+    L.circle([h.lat, h.lon], { radius: r, color: '#b03a2e', weight: 2, fill: false }).addTo(layer);
     items(st.h).forEach(function (it) {
       if (it.self || it.d > r || !st.show[it.t]) return;
       L.circleMarker([it.la, it.lo], { renderer: canvas, radius: it.t === 'clinic' ? 3.5 : 6, color: '#fff', weight: 1, fillColor: TYPE[it.t].color, fillOpacity: 0.95 })
@@ -260,7 +261,7 @@
     });
     L.circleMarker([h.lat, h.lon], { radius: 10, color: '#fff', weight: 2, fillColor: '#c0392b', fillOpacity: 1 })
       .bindTooltip(esc(h.label) + '<br>' + esc(h.addr)).addTo(layer);
-    if (fit) map.fitBounds(circ.getBounds(), { padding: [20, 20] });
+    if (fit) map.fitBounds(L.latLng(h.lat, h.lon).toBounds(r * 2), { padding: [20, 20] });
     $('legend').innerHTML = legend;
   }
 
@@ -356,8 +357,13 @@
       '계산: 반경 인구 = 행정동 인구 × 행정동 면적 중 반경 안에 든 비율 (인구가 행정동 안에 고르게 산다고 가정한 추정치). 병원 수는 중심 병원 자신을 빼고 세며, 대학병원은 상급종합병원과 이름에 대학이 들어간 종합병원입니다.<br>' +
       '출처: 인구 행정안전부 주민등록 인구 · 병원 건강보험심사평가원 병원정보서비스 · 경계 통계청 SGIS(vuski/admdongkor, CC BY 4.0) · 지도 &copy; OpenStreetMap 기여자';
   }
+  function safe(fn, arg) {
+    try { fn(arg); } catch (e) { if (window.console) console.error('화면 일부 오류:', e); }
+  }
   function render(fit) {
-    renderControls(); renderWarn(); renderMap(fit); renderCounts(); renderPop(); renderAge(); renderList(); renderCompare(); renderDongs(); renderFooter();
+    [renderControls, renderWarn].forEach(function (f) { safe(f); });
+    safe(renderMap, fit);
+    [renderCounts, renderPop, renderAge, renderList, renderCompare, renderDongs, renderFooter].forEach(function (f) { safe(f); });
   }
   render(true);
 })();
