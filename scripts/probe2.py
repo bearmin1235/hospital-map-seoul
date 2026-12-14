@@ -45,8 +45,6 @@ def items(text):
 HIRA = "https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList"
 FIELDS = ("yadmNm", "clCd", "clCdNm", "addr", "XPos", "YPos")
 
-1) 병원 이름 검색
-
 found = {}
 for nm in ("서울부민병원", "해운대부민병원", "부산부민병원", "부민", "마곡"):
     rows_all, err = [], ""
@@ -64,8 +62,6 @@ for nm in ("서울부민병원", "해운대부민병원", "부산부민병원", 
                  "rows": [{k: r.get(k, "") for k in FIELDS} for r in rows_all]}
 save("hira_find2.json", found)
 
-2) 반경 3km 규모와 종별 분포 (서울 시청 부근 임의 좌표, 병원 아님)
-
 allrows, page, total = [], 1, None
 while True:
     st, tx = get_retry(HIRA, {"xPos": "126.9779", "yPos": "37.5663", "radius": 3000, "pageNo": page, "numOfRows": 1000})
@@ -79,8 +75,6 @@ while True:
 save("hira_radius3km_summary.json", {"totalCount": total, "returned": len(allrows), "pages": page,
                                      "by_clCdNm": dict(Counter("%s(%s)" % (r.get("clCdNm"), r.get("clCd")) for r in allrows)),
                                      "max_distance": max([float(r.get("distance", 0) or 0) for r in allrows] or [0])})
-
-3) 인구 API 호출 주소 후보
 
 BASE = "https://apis.data.go.kr/1741000/stdgSexdAgePpltn"
 cands = ["", "/selectStdgSexdAgePpltn", "/selectStdgSexdAgePpltnList", "/getStdgSexdAgePpltn",
