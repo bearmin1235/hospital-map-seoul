@@ -1,0 +1,2 @@
+status=200
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><response><header><resultCode>99</resultCode><resultMsg>weblogic.common.resourcepool.ResourceLimitException: No resources currently available in pool dsOpenapi to allocate to applications, please increase the size of the pool and retry..</resultMsg></header><body/></response>
