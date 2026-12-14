@@ -299,7 +299,7 @@
   var map = null, layer = null, canvas = null, markers = {}, hl = null, outLayer = null, OUT_ZOOM = 12, OUT_MAX = 6000;
   if (window.L) {
     var h0 = hosp(st.h);
-    map = L.map('map', { scrollWheelZoom: false, preferCanvas: true }).setView([h0.lat, h0.lon], 13);
+    map = L.map('map', { scrollWheelZoom: true, preferCanvas: true }).setView([h0.lat, h0.lon], 13);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap 기여자' }).addTo(map);
     canvas = L.canvas({ padding: 0.3, tolerance: 8 });
     map.on('moveend', function () { safe(renderOutside); });
