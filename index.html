@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>병원 주변 지도</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --ink:#1d2b28; --muted:#66756f; --line:#dfe7e3; --bg:#f2f6f4; --brand:#123f3a; --accent:#0b7a5c; --card:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
+  header { background:var(--brand); color:#fff; padding:28px 0 30px; }
+  .wrap { max-width:1240px; margin:0 auto; padding:0 20px; }
+  header .eyebrow { font-size:11px; letter-spacing:.12em; font-weight:700; opacity:.75; }
+  header h1 { margin:6px 0 4px; font-size:28px; }
+  header p { margin:0; font-size:13px; opacity:.85; font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:16px 0; }
+  .note { font-size:12px; color:var(--muted); margin-bottom:10px; }
+  .note b { color:var(--ink); }
+  .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .row .lbl { width:42px; font-weight:700; font-size:13px; }
+  .pill { border:1px solid #c9d6d1; background:#fff; border-radius:999px; padding:7px 14px; font-size:13px; cursor:pointer; color:var(--ink); }
+  .pill.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .chk { display:inline-flex; align-items:center; gap:5px; margin-right:10px; font-size:13px; cursor:pointer; }
+  .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .spacer { flex:1; }
+  select { padding:6px 8px; border:1px solid #c9d6d1; border-radius:6px; font-size:13px; }
+  #map { height:560px; border-radius:10px; border:1px solid var(--line); margin-top:8px; background:#e8eeeb; }
+  #map .nomap { padding:40px; color:var(--muted); text-align:center; }
+  .legend { font-size:12px; color:var(--muted); margin-top:6px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .legend .sw { width:16px; height:10px; display:inline-block; border:1px solid #bbb; vertical-align:middle; margin-right:3px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:860px) { .grid2 { grid-template-columns:1fr; } #map { height:420px; } }
+  h2 { font-size:16px; margin:0 0 10px; }
+  h2 small { font-weight:400; color:var(--muted); font-size:12px; margin-left:6px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:7px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { background:#f6f9f8; font-weight:700; color:#35443f; }
+  th:first-child, td:first-child { text-align:left; }
+  td.l, th.l { text-align:left; white-space:normal; }
+  tr.sel td { background:#eaf6f1; font-weight:700; }
+  tr.tot td { font-weight:700; background:#fafcfb; }
+  .scroll { max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .scroll thead th { position:sticky; top:0; }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .tile { border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .tile .k { font-size:12px; color:var(--muted); }
+  .tile .v { font-size:20px; font-weight:700; margin-top:2px; }
+  .tile .s { font-size:11px; color:var(--muted); }
+  .more { margin-top:8px; }
+  .warn { background:#fff7e6; border:1px solid #f1d59a; color:#7a5a12; border-radius:8px; padding:8px 10px; font-size:12px; margin:8px 0; }
+  footer { font-size:12px; color:var(--muted); padding:8px 0 40px; line-height:1.7; }
+  .tt b { font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">NEARBY HOSPITALS</div>
+    <h1 id="title">병원 주변 지도</h1>
+    <p id="subtitle"></p>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="card">
+    <div class="note"><b>안내</b> 정신병원·치과(병원·의원)·한방(병원·한의원)은 넣지 않았습니다. 대학병원·종합병원·병원·요양병원·의원만 표시합니다.</div>
+    <div class="row"><span class="lbl">병원</span><span id="hospBtns"></span></div>
+    <div class="row"><span class="lbl">반경</span><span id="radBtns"></span></div>
+    <div class="row"><span class="lbl">표시</span><span id="typeChks"></span></div>
+    <div class="row"><span class="lbl">인구</span>
+      <label class="chk"><input type="checkbox" id="fillChk"> 행정동 색칠</label>
+      <span class="spacer"></span>
+      <span style="font-size:13px">색 기준</span>
+      <select id="colorBy">
+        <option value="pop">인구수</option>
+        <option value="old">60세 이상 비율</option>
+        <option value="density">인구밀도</option>
+      </select>
+    </div>
+    <div id="dataWarn"></div>
+    <div id="map"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>반경별 병원 수<small>중심 병원 제외</small></h2>
+      <table id="countTbl"></table>
+    </section>
+    <section class="card">
+      <h2 id="popTitle">반경 인구</h2>
+      <div class="tiles" id="popTiles"></div>
+      <div class="note" style="margin-top:8px">반경 인구는 행정동 인구에 행정동 면적 중 반경 안에 든 비율을 곱해 더한 추정치입니다.</div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section class="card">
+      <h2 id="ageTitle">연령대·성별 인구</h2>
+      <div id="ageChart"></div>
+    </section>
+    <section class="card">
+      <h2 id="listTitle">병원 목록</h2>
+      <div class="scroll"><table id="hospTbl"></table></div>
+      <div class="more" id="moreBox"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2 id="cmpTitle">병원 4곳 비교</h2>
+    <div style="overflow:auto"><table id="cmpTbl"></table></div>
+  </section>
+
+  <section class="card">
+    <h2 id="dongTitle">반경에 걸친 행정동</h2>
+    <div class="scroll"><table id="dongTbl"></table></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data/site-data.js"></script>
+<script src="data/boundary.js"></script>
+<script>
+(function () {
+  var D = window.SITE_DATA, B = window.BOUNDARY;
+  if (!D || !B) { document.getElementById('map').innerHTML = '<div class="nomap">데이터 파일(data/site-data.js, data/boundary.js)을 읽지 못했습니다.</div>'; return; }
+  var cfg = D.config, TYPES = cfg.types, TYPE = {};
+  TYPES.forEach(function (t) { TYPE[t.key] = t; });
+  var FEAT = {};
+  B.features.forEach(function (f) { FEAT[f.properties.code] = f; });
+  var st = { h: cfg.default_hospital, r: cfg.default_radius, show: {}, fill: false, colorBy: 'pop', listN: 200 };
+  TYPES.forEach(function (t) { st.show[t.key] = true; });
+
+  function $(id) { return document.getElementById(id); }
+  function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
+  function pct(n) { return (Math.round(n * 10) / 10).toFixed(1) + '%'; }
+  function km(r) { return (r / 1000) + 'km'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function hosp(id) { for (var i = 0; i < cfg.hospitals.length; i++) if (cfg.hospitals[i].id === id) return cfg.hospitals[i]; }
+  function ymText(ym) { return ym ? ym.slice(0, 4) + '년 ' + parseInt(ym.slice(4), 10) + '월 말' : '-'; }
+
+  $('title').textContent = cfg.title;
+  $('subtitle').textContent = cfg.subtitle;
+
+  var cache = {};
+  function stats(id, r) {
+    var key = id + '_' + r;
+    if (cache[key]) return cache[key];
+    var fr = (D.fractions[id] || {})[String(r)] || {};
+    var s = { t: 0, m: 0, f: 0, am: [], af: [], rows: [], miss: [] };
+    for (var i = 0; i < 11; i++) { s.am.push(0); s.af.push(0); }
+    Object.keys(fr).forEach(function (code) {
+      var w = fr[code], d = D.population.dongs[code], feat = FEAT[code];
+      if (!d) { s.miss.push(code); return; }
+      s.t += w * d.t; s.m += w * d.m; s.f += w * d.f;
+      for (var i = 0; i < 11; i++) { s.am[i] += w * d.am[i]; s.af[i] += w * d.af[i]; }
+      s.rows.push({ code: code, name: d.n || (feat && feat.properties.name), sgg: (feat && feat.properties.sgg) || d.g, pop: d.t, w: w, est: w * d.t });
+    });
+    var old = 0;
+    for (var j = 6; j < 11; j++) old += s.am[j] + s.af[j];
+    s.old = old; s.oldPct = s.t ? old / s.t * 100 : 0;
+    s.rows.sort(function (a, b) { return b.est - a.est; });
+    cache[key] = s;
+    return s;
+  }
+  function items(id) { return ((D.hospitals || {})[id] || {}).items || []; }
+  function counts(id, r) {
+    var c = { total: 0 };
+    TYPES.forEach(function (t) { c[t.key] = 0; });
+    items(id).forEach(function (it) { if (!it.self && it.d <= r && c[it.t] != null) { c[it.t]++; c.total++; } });
+    return c;
+  }
+
+  // ----- 컨트롤
+  function renderControls() {
+    $('hospBtns').innerHTML = cfg.hospitals.map(function (h) {
+      return '<button class="pill' + (h.id === st.h ? ' on' : '') + '" data-h="' + h.id + '">' + esc(h.label) + '</button>';
+    }).join(' ');
+    $('radBtns').innerHTML = cfg.radii.map(function (r) {
+      return '<button class="pill' + (r === st.r ? ' on' : '') + '" data-r="' + r + '">' + km(r) + '</button>';
+    }).join(' ');
+    var c = counts(st.h, st.r);
+    $('typeChks').innerHTML = TYPES.map(function (t) {
+      return '<label class="chk"><input type="checkbox" data-t="' + t.key + '"' + (st.show[t.key] ? ' checked' : '') + '><span class="dot" style="background:' + t.color + '"></span>' + t.label + ' <b>' + c[t.key] + '</b></label>';
+    }).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.h) { st.h = b.dataset.h; st.listN = 200; render(true); }
+    else if (b.dataset.r) { st.r = parseInt(b.dataset.r, 10); st.listN = 200; render(true); }
+    else if (b.id === 'moreBtn') { st.listN += 200; renderList(); }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.t) { st.show[t.dataset.t] = t.checked; st.listN = 200; renderMap(false); renderList(); }
+    else if (t.id === 'fillChk') { st.fill = t.checked; renderMap(false); }
+    else if (t.id === 'colorBy') { st.colorBy = t.value; if (!st.fill) { st.fill = true; $('fillChk').checked = true; } renderMap(false); }
+  });
+
+  // ----- 지도
+  var map = null, layer = null, canvas = null;
+  if (window.L) {
+    map = L.map('map', { scrollWheelZoom: false, preferCanvas: true });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap 기여자' }).addTo(map);
+    canvas = L.canvas({ padding: 0.3 });
+  } else {
+    $('map').innerHTML = '<div class="nomap">지도 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. 아래 표는 그대로 볼 수 있습니다.</div>';
+  }
+  var GREENS = ['#e5f5e0', '#c7e9c0', '#a1d99b', '#74c476', '#31a354', '#006d2c'];
+  function dongMetric(code) {
+    var d = D.population.dongs[code], f = FEAT[code];
+    if (!d) return null;
+    if (st.colorBy === 'old') { var o = 0; for (var j = 6; j < 11; j++) o += d.am[j] + d.af[j]; return d.t ? o / d.t * 100 : 0; }
+    if (st.colorBy === 'density') { var a = (f && f.properties.km2) || 0; return a ? d.t / a : 0; }
+    return d.t;
+  }
+  function breaks(vals) {
+    var v = vals.slice().sort(function (a, b) { return a - b; }), out = [];
+    for (var i = 1; i < GREENS.length; i++) out.push(v[Math.floor(i * v.length / GREENS.length)] || 0);
+    return out;
+  }
+  function colorOf(v, br) { var i = 0; while (i < br.length && v > br[i]) i++; return GREENS[i]; }
+  function metricLabel(v) {
+    if (st.colorBy === 'old') return pct(v);
+    if (st.colorBy === 'density') return fmt(v) + '명/km²';
+    return fmt(v) + '명';
+  }
+
+  function renderMap(fit) {
+    var h = hosp(st.h), r = st.r;
+    var legend = TYPES.map(function (t) { return '<span><span class="dot" style="background:' + t.color + '"></span> ' + t.label + '</span>'; }).join('');
+    if (!map) { $('legend').innerHTML = legend; return; }
+    if (layer) map.removeLayer(layer);
+    layer = L.layerGroup().addTo(map);
+    var fr = (D.fractions[st.h] || {})[String(r)] || {};
+    if (st.fill) {
+      var codes = Object.keys(fr), vals = [];
+      codes.forEach(function (c) { var v = dongMetric(c); if (v != null) vals.push(v); });
+      var br = breaks(vals);
+      var feats = codes.map(function (c) { return FEAT[c]; }).filter(Boolean);
+      L.geoJSON({ type: 'FeatureCollection', features: feats }, {
+        style: function (f) { var v = dongMetric(f.properties.code); return { color: '#5b6b66', weight: 0.7, fillColor: v == null ? '#ddd' : colorOf(v, br), fillOpacity: 0.55 }; },
+        onEachFeature: function (f, l) {
+          var c = f.properties.code, d = D.population.dongs[c], w = fr[c] || 0;
+          l.bindTooltip('<div class="tt"><b>' + esc(f.properties.name) + '</b> (' + esc(f.properties.sgg) + ')<br>인구 ' + (d ? fmt(d.t) : '-') + '명 · 반경 안 ' + pct(w * 100) + '<br>' + (d ? metricLabel(dongMetric(c)) : '') + '</div>', { sticky: true });
+        }
+      }).addTo(layer);
+      legend += '<span style="margin-left:12px">색 기준(' + $('colorBy').selectedOptions[0].text + '):</span>' +
+        GREENS.map(function (g, i) { return '<span><span class="sw" style="background:' + g + '"></span>' + (i === 0 ? '낮음' : (i === GREENS.length - 1 ? '높음' : '')) + '</span>'; }).join('');
+    }
+    var circ = L.circle([h.lat, h.lon], { radius: r, color: '#b03a2e', weight: 2, fill: false }).addTo(layer);
+    items(st.h).forEach(function (it) {
+      if (it.self || it.d > r || !st.show[it.t]) return;
+      L.circleMarker([it.la, it.lo], { renderer: canvas, radius: it.t === 'clinic' ? 3.5 : 6, color: '#fff', weight: 1, fillColor: TYPE[it.t].color, fillOpacity: 0.95 })
+        .bindPopup('<b>' + esc(it.n) + '</b><br>' + TYPE[it.t].label + ' · ' + fmt(it.d) + 'm<br>' + esc(it.a)).addTo(layer);
+    });
+    L.circleMarker([h.lat, h.lon], { radius: 10, color: '#fff', weight: 2, fillColor: '#c0392b', fillOpacity: 1 })
+      .bindTooltip(esc(h.label) + '<br>' + esc(h.addr)).addTo(layer);
+    if (fit) map.fitBounds(circ.getBounds(), { padding: [20, 20] });
+    $('legend').innerHTML = legend;
+  }
+
+  // ----- 표와 차트
+  function renderCounts() {
+    var h = '<thead><tr><th>종별</th>' + cfg.radii.map(function (r) { return '<th>' + km(r) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var all = cfg.radii.map(function (r) { return counts(st.h, r); });
+    TYPES.forEach(function (t) {
+      h += '<tr><td><span class="dot" style="background:' + t.color + '"></span> ' + t.label + '</td>' + all.map(function (c) { return '<td>' + fmt(c[t.key]) + '</td>'; }).join('') + '</tr>';
+    });
+    h += '<tr class="tot"><td>합계</td>' + all.map(function (c) { return '<td>' + fmt(c.total) + '</td>'; }).join('') + '</tr></tbody>';
+    $('countTbl').innerHTML = h;
+  }
+  function renderPop() {
+    var s = stats(st.h, st.r), h = hosp(st.h);
+    $('popTitle').innerHTML = '반경 인구<small>' + esc(h.label) + ' ' + km(st.r) + ' · ' + ymText(D.population.statsYm) + ' 기준</small>';
+    var tiles = [
+      ['총인구', fmt(s.t) + '명', '행정동 ' + s.rows.length + '곳 반영'],
+      ['남자', fmt(s.m) + '명', s.t ? pct(s.m / s.t * 100) : ''],
+      ['여자', fmt(s.f) + '명', s.t ? pct(s.f / s.t * 100) : ''],
+      ['60세 이상', fmt(s.old) + '명', '비율 ' + pct(s.oldPct)],
+      ['0~19세', fmt(s.am[0] + s.am[1] + s.af[0] + s.af[1]) + '명', s.t ? '비율 ' + pct((s.am[0] + s.am[1] + s.af[0] + s.af[1]) / s.t * 100) : ''],
+      ['반경 면적', (Math.round(Math.PI * Math.pow(st.r / 1000, 2) * 100) / 100).toFixed(2) + 'km²', '인구밀도 ' + fmt(s.t / (Math.PI * Math.pow(st.r / 1000, 2))) + '명/km²']
+    ];
+    $('popTiles').innerHTML = tiles.map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('');
+  }
+  function renderAge() {
+    var s = stats(st.h, st.r), h = hosp(st.h);
+    $('ageTitle').innerHTML = '연령대·성별 인구<small>' + esc(h.label) + ' ' + km(st.r) + '</small>';
+    var labels = ['0~9세', '10대', '20대', '30대', '40대', '50대', '60대', '70대', '80대', '90세 이상'];
+    var m = s.am.slice(0, 9).concat([s.am[9] + s.am[10]]), f = s.af.slice(0, 9).concat([s.af[9] + s.af[10]]);
+    var mx = Math.max.apply(null, m.concat(f)) || 1;
+    var W = 560, rowH = 26, top = 24, mid = W / 2, half = mid - 70, H = top + rowH * labels.length + 8;
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="연령대 성별 인구">';
+    svg += '<text x="' + (mid - 40) + '" y="14" text-anchor="end" font-size="12" fill="#4a78b5" font-weight="700">남자 ' + fmt(s.m) + '</text>';
+    svg += '<text x="' + (mid + 40) + '" y="14" font-size="12" fill="#c25a6b" font-weight="700">여자 ' + fmt(s.f) + '</text>';
+    for (var i = 0; i < labels.length; i++) {
+      var y = top + i * rowH, wm = m[i] / mx * half, wf = f[i] / mx * half;
+      svg += '<rect x="' + (mid - 34 - wm) + '" y="' + (y + 4) + '" width="' + wm + '" height="' + (rowH - 9) + '" fill="#6d95c9" rx="2"></rect>';
+      svg += '<rect x="' + (mid + 34) + '" y="' + (y + 4) + '" width="' + wf + '" height="' + (rowH - 9) + '" fill="#e08a98" rx="2"></rect>';
+      svg += '<text x="' + mid + '" y="' + (y + 17) + '" text-anchor="middle" font-size="11" fill="#35443f">' + labels[i] + '</text>';
+      svg += '<text x="' + (mid - 38 - wm) + '" y="' + (y + 16) + '" text-anchor="end" font-size="10" fill="#66756f">' + fmt(m[i]) + '</text>';
+      svg += '<text x="' + (mid + 38 + wf) + '" y="' + (y + 16) + '" font-size="10" fill="#66756f">' + fmt(f[i]) + '</text>';
+    }
+    $('ageChart').innerHTML = svg + '</svg>';
+  }
+  function renderList() {
+    var h = hosp(st.h);
+    var list = items(st.h).filter(function (it) { return !it.self && it.d <= st.r && st.show[it.t]; });
+    $('listTitle').innerHTML = '병원 목록<small>' + esc(h.label) + ' ' + km(st.r) + ' · ' + fmt(list.length) + '곳 · 가까운 순</small>';
+    var rows = list.slice(0, st.listN).map(function (it) {
+      return '<tr><td class="l">' + esc(it.n) + '</td><td><span class="dot" style="background:' + TYPE[it.t].color + '"></span> ' + TYPE[it.t].label + '</td><td>' + fmt(it.d) + 'm</td><td class="l">' + esc(it.a) + '</td></tr>';
+    }).join('');
+    $('hospTbl').innerHTML = '<thead><tr><th>기관명</th><th>종별</th><th>거리</th><th class="l">주소</th></tr></thead><tbody>' +
+      (rows || '<tr><td class="l" colspan="4">' + (items(st.h).length ? '조건에 맞는 기관이 없습니다.' : '병원 자료 수집 전입니다. 자동 갱신 첫 실행이 끝나면 표시됩니다.') + '</td></tr>') + '</tbody>';
+    $('moreBox').innerHTML = list.length > st.listN ? '<button class="pill" id="moreBtn">더 보기 (' + fmt(list.length - st.listN) + '곳 남음)</button>' : '';
+  }
+  function renderCompare() {
+    $('cmpTitle').innerHTML = '병원 ' + cfg.hospitals.length + '곳 비교<small>60세 이상 비율과 병원 수는 ' + km(st.r) + ' 기준</small>';
+    var h = '<thead><tr><th>병원</th>' + cfg.radii.map(function (r) { return '<th>인구 ' + km(r) + '</th>'; }).join('') + '<th>60세 이상</th>' +
+      TYPES.map(function (t) { return '<th>' + t.label + '</th>'; }).join('') + '<th>합계</th></tr></thead><tbody>';
+    cfg.hospitals.forEach(function (x) {
+      var c = counts(x.id, st.r), has = items(x.id).length > 0;
+      h += '<tr' + (x.id === st.h ? ' class="sel"' : '') + '><td>' + esc(x.label) + '</td>' +
+        cfg.radii.map(function (r) { return '<td>' + fmt(stats(x.id, r).t) + '</td>'; }).join('') +
+        '<td>' + pct(stats(x.id, st.r).oldPct) + '</td>' +
+        TYPES.map(function (t) { return '<td>' + (has ? fmt(c[t.key]) : '-') + '</td>'; }).join('') +
+        '<td>' + (has ? fmt(c.total) : '-') + '</td></tr>';
+    });
+    $('cmpTbl').innerHTML = h + '</tbody>';
+  }
+  function renderDongs() {
+    var s = stats(st.h, st.r), h = hosp(st.h);
+    $('dongTitle').innerHTML = '반경에 걸친 행정동<small>' + esc(h.label) + ' ' + km(st.r) + ' · ' + s.rows.length + '곳 · 반영 인구 많은 순</small>';
+    var body = s.rows.map(function (r) {
+      return '<tr><td>' + esc(r.name) + '</td><td class="l">' + esc(r.sgg) + '</td><td>' + fmt(r.pop) + '</td><td>' + pct(r.w * 100) + '</td><td>' + fmt(r.est) + '</td></tr>';
+    }).join('');
+    $('dongTbl').innerHTML = '<thead><tr><th>행정동</th><th class="l">시군구</th><th>동 인구</th><th>반경 안 비율</th><th>반영 인구</th></tr></thead><tbody>' + body +
+      '<tr class="tot"><td>합계</td><td></td><td></td><td></td><td>' + fmt(s.t) + '</td></tr></tbody>';
+  }
+  function renderWarn() {
+    var msg = [], hs = (D.status || {}).hospitals || {};
+    if (!items(st.h).length) msg.push('이 병원의 주변 의료기관 자료가 아직 없습니다. 자동 갱신이 끝나면 표시됩니다.');
+    else if (hs[st.h] && hs[st.h].ok === false) msg.push('최근 병원 자료 갱신이 실패해 ' + esc(D.hospitals[st.h].fetched) + ' 자료를 보여 줍니다.');
+    var s = stats(st.h, st.r);
+    if (s.miss.length) msg.push('인구 자료가 없는 행정동 ' + s.miss.length + '곳은 반경 인구에서 빠졌습니다.');
+    $('dataWarn').innerHTML = msg.length ? '<div class="warn">' + msg.join('<br>') + '</div>' : '';
+  }
+  function renderFooter() {
+    var hf = cfg.hospitals.map(function (x) { var d = (D.hospitals || {})[x.id]; return d ? esc(x.label) + ' ' + esc(d.fetched) : null; }).filter(Boolean);
+    $('footer').innerHTML =
+      '기준: 인구 ' + ymText(D.population.statsYm) + ' · 병원 ' + (hf.length ? hf.join(', ') + ' 수집' : '수집 전') + ' · 경계 ' + esc(D.boundaryVersion || '-') + ' · 화면 자료 생성 ' + esc(D.built) + '<br>' +
+      '계산: 반경 인구 = 행정동 인구 × 행정동 면적 중 반경 안에 든 비율 (인구가 행정동 안에 고르게 산다고 가정한 추정치). 병원 수는 중심 병원 자신을 빼고 세며, 대학병원은 상급종합병원과 이름에 대학이 들어간 종합병원입니다.<br>' +
+      '출처: 인구 행정안전부 주민등록 인구 · 병원 건강보험심사평가원 병원정보서비스 · 경계 통계청 SGIS(vuski/admdongkor, CC BY 4.0) · 지도 &copy; OpenStreetMap 기여자';
+  }
+  function render(fit) {
+    renderControls(); renderWarn(); renderMap(fit); renderCounts(); renderPop(); renderAge(); renderList(); renderCompare(); renderDongs(); renderFooter();
+  }
+  render(true);
+})();
+</script>
+</body>
+</html>
