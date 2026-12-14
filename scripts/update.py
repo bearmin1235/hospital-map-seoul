@@ -447,6 +447,18 @@ def fetch_hira(h, cl, radius):
         page += 1
 
 
+def norm_url(u):
+    """심평원 홈페이지 주소 정리: http(s) 주소만 남김"""
+    u = (u or "").strip()
+    if not u or " " in u or "." not in u:
+        return ""
+    if not re.match(r"^https?://", u, re.I):
+        if re.match(r"^[a-z][a-z0-9+.-]*:", u, re.I) and not u.lower().startswith("www."):
+            return ""
+        u = "http://" + u
+    return u if re.match(r"^https?://[^\s<>\"']+$", u, re.I) else ""
+
+
 def classify(cl, name):
     t = TYPE_OF_CL.get(cl)
     if t == "general" and "대학" in name:
@@ -478,6 +490,9 @@ def hospitals_step(cfg, status):
                     continue
                 it = {"n": name, "t": t, "c": cl, "a": r.get("addr", ""), "lo": round(lon, 6), "la": round(lat, 6),
                       "d": int(round(d))}
+                url = norm_url(r.get("hospUrl", ""))
+                if url:
+                    it["u"] = url
                 if name == h["hira_name"] and d < 300:
                     it["self"] = 1
                 items.append(it)
