@@ -1,0 +1,37 @@
+[
+ {
+  "path": "",
+  "status": 400,
+  "head": "{\n  \"OpenAPI_ServiceResponse\": {\n    \"cmmMsgHeader\": {\n      \"errMsg\": \"NO_OPENAPI_SERVICE_ERROR\",\n      \"returnAuthMsg\": \"해당 오픈API 서비스가 없거나 폐기됨\",\n      \"returnReasonCode\": \"12\"\n    }\n  }\n}\n"
+ },
+ {
+  "path": "/selectStdgSexdAgePpltn",
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"3\",\n        \"totalCount\": \"0\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NODATA_ERROR\"\n    },\n    \"items\": \"\"\n}}"
+ },
+ {
+  "path": "/selectStdgSexdAgePpltnList",
+  "status": -1,
+  "head": "요청 실패: RemoteDisconnected('Remote end closed connection without response')"
+ },
+ {
+  "path": "/getStdgSexdAgePpltn",
+  "status": -1,
+  "head": "요청 실패: RemoteDisconnected('Remote end closed connection without response')"
+ },
+ {
+  "path": "/getStdgSexdAgePpltnList",
+  "status": 400,
+  "head": "{\n  \"OpenAPI_ServiceResponse\": {\n    \"cmmMsgHeader\": {\n      \"errMsg\": \"NO_OPENAPI_SERVICE_ERROR\",\n      \"returnAuthMsg\": \"해당 오픈API 서비스가 없거나 폐기됨\",\n      \"returnReasonCode\": \"12\"\n    }\n  }\n}\n"
+ },
+ {
+  "path": "/stdgSexdAgePpltnList",
+  "status": 400,
+  "head": "{\n  \"OpenAPI_ServiceResponse\": {\n    \"cmmMsgHeader\": {\n      \"errMsg\": \"NO_OPENAPI_SERVICE_ERROR\",\n      \"returnAuthMsg\": \"해당 오픈API 서비스가 없거나 폐기됨\",\n      \"returnReasonCode\": \"12\"\n    }\n  }\n}\n"
+ },
+ {
+  "path": "/selectStdgSexdAgePpltnInfo",
+  "status": 400,
+  "head": "{\n  \"OpenAPI_ServiceResponse\": {\n    \"cmmMsgHeader\": {\n      \"errMsg\": \"NO_OPENAPI_SERVICE_ERROR\",\n      \"returnAuthMsg\": \"해당 오픈API 서비스가 없거나 폐기됨\",\n      \"returnReasonCode\": \"12\"\n    }\n  }\n}\n"
+ }
+]
