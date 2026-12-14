@@ -1,0 +1,13 @@
+[
+ {
+  "test": "법정동API 종로구 lv4 건수",
+  "params": {
+   "stdgCd": "1111000000",
+   "srchFrYm": "202611",
+   "srchToYm": "202611",
+   "lv": 4
+  },
+  "status": 200,
+  "head": "{\"Response\": {\n    \"head\": {\n        \"pageNo\": \"1\",\n        \"resultCode\": \"3\",\n        \"totalCount\": \"0\",\n        \"numOfRows\": \"100\",\n        \"resultMsg\": \"NODATA_ERROR\"\n    },\n    \"items\": \"\"\n}}"
+ }
+]
