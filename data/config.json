@@ -1,0 +1,22 @@
+{
+  "title": "병원 주변 지도",
+  "subtitle": "병원 반경 안의 의원·병원·요양병원·종합병원·대학병원 위치와 행정동 인구를 봅니다",
+  "default_hospital": "seoul",
+  "default_radius": 3000,
+  "radii": [1000, 3000, 5000, 10000],
+  "max_radius": 10000,
+  "hospitals": [
+    {"id": "busan", "label": "부산부민", "hira_name": "의료법인 인당의료재단 부민병원", "addr": "부산광역시 북구 만덕대로 59", "lon": 129.0112115, "lat": 35.2119276},
+    {"id": "haeundae", "label": "해운대부민", "hira_name": "의료법인 인당의료재단 해운대부민병원", "addr": "부산광역시 해운대구 해운대로 584", "lon": 129.1556545, "lat": 35.1614208},
+    {"id": "seoul", "label": "서울부민", "hira_name": "부민병원", "addr": "서울특별시 강서구 공항대로 389", "lon": 126.8509273, "lat": 37.5568660},
+    {"id": "magok", "label": "마곡의원", "hira_name": "부민 프레스티지 라이프케어센터 마곡의원", "addr": "서울특별시 강서구 공항대로 165", "lon": 126.8248341, "lat": 37.5610254}
+  ],
+  "types": [
+    {"key": "univ", "label": "대학병원", "color": "#7b3fa0"},
+    {"key": "general", "label": "종합병원", "color": "#d35400"},
+    {"key": "hospital", "label": "병원", "color": "#1f5fa8"},
+    {"key": "clinic", "label": "의원", "color": "#4f7f6d"},
+    {"key": "nursing", "label": "요양병원", "color": "#b8860b"}
+  ],
+  "hira_cl_codes": ["01", "11", "21", "28", "31"]
+}
