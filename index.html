@@ -52,6 +52,17 @@
   a.hn { color:#0b6b8a; text-decoration:none; font-weight:600; }
   a.hn:hover, span.hn:hover { text-decoration:underline; }
   a.hn .ext { font-size:11px; margin-left:3px; color:#7a8a85; }
+  .trend-wrap { position:relative; margin-top:12px; }
+  #trendSvg { display:block; width:100%; height:auto; touch-action:pan-y; }
+  #trendSvg:focus { outline:2px solid #257de0; outline-offset:2px; border-radius:6px; }
+  .trend-tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12px; box-shadow:0 4px 14px rgba(0,0,0,.08); white-space:nowrap; display:none; z-index:5; }
+  .trend-tip .tv1 { font-size:14px; font-weight:700; color:var(--ink); }
+  .trend-tip .tk { color:var(--muted); margin-top:2px; }
+  .trend-tip .key { display:inline-block; width:12px; height:2px; background:#257de0; vertical-align:middle; margin-right:5px; }
+  details.tview { margin-top:8px; font-size:13px; }
+  @media (max-width:600px) { .trend-tiles { grid-template-columns:1fr; } }
+  details.tview summary { cursor:pointer; color:var(--muted); }
+  details.tview td { font-variant-numeric:tabular-nums; }
   .warn { background:#fff7e6; border:1px solid #f1d59a; color:#7a5a12; border-radius:8px; padding:8px 10px; font-size:12px; margin:8px 0; }
   footer { font-size:12px; color:var(--muted); padding:8px 0 40px; line-height:1.7; }
   .tt b { font-size:13px; }
@@ -85,6 +96,7 @@
     <div id="dataWarn"></div>
     <div id="map"></div>
     <div class="legend" id="legend"></div>
+    <div class="legend" id="outNote"></div>
   </section>
 
   <div class="grid2">
@@ -113,6 +125,11 @@
   </div>
 
   <section class="card">
+    <h2 id="trendTitle">시도 전체 인구 추이</h2>
+    <div id="trendBody"></div>
+  </section>
+
+  <section class="card">
     <h2 id="cmpTitle">병원 4곳 비교</h2>
     <div style="overflow:auto"><table id="cmpTbl"></table></div>
   </section>
@@ -127,6 +144,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="data/site-data.js"></script>
+<script src="data/inst.js"></script>
 <script src="data/boundary.js"></script>
 <script>
 (function () {
@@ -171,7 +189,76 @@
     cache[key] = s;
     return s;
   }
-  function items(id) { return ((D.hospitals || {})[id] || {}).items || []; }
+  var INST = window.INST || null, itemCache = {};
+  function clusterOf(id) {
+    if (!INST) return null;
+    var ks = Object.keys(INST.clusters || {});
+    for (var i = 0; i < ks.length; i++) if ((INST.clusters[ks[i]].members || []).indexOf(id) >= 0) return { id: ks[i], c: INST.clusters[ks[i]] };
+    return null;
+  }
+  function dist(lon1, lat1, lon2, lat2) {
+    var r = Math.PI / 180, p1 = lat1 * r, p2 = lat2 * r, dp = p2 - p1, dl = (lon2 - lon1) * r;
+    var a = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return 2 * 6371008.8 * Math.asin(Math.sqrt(a));
+  }
+  var ALL = null;
+  function allItems() {
+    if (ALL) return ALL;
+    ALL = [];
+    if (INST && INST.version === 3) {
+      INST.items.forEach(function (a) {
+        var t = INST.types[a[1]];
+        if (TYPE[t]) ALL.push({ n: a[0], t: t, a: a[2], lo: a[3], la: a[4], u: a[5] || '' });
+      });
+    } else {
+      var seen = {};
+      cfg.hospitals.forEach(function (h) {
+        items(h.id).forEach(function (it) {
+          var k = it.n + '|' + it.lo + '|' + it.la;
+          if (!seen[k]) { seen[k] = 1; ALL.push({ n: it.n, t: it.t, a: it.a, lo: it.lo, la: it.la, u: it.u || '' }); }
+        });
+      });
+    }
+    return ALL;
+  }
+  function items(id) {
+    if (itemCache[id]) return itemCache[id];
+    var h = hosp(id), cl = clusterOf(id), out = [];
+    if (INST && INST.version === 3) {
+      var dLat = cfg.max_radius / 111000 + 0.01, dLon = dLat / Math.cos(h.lat * Math.PI / 180);
+      allItems().forEach(function (o) {
+        if (Math.abs(o.la - h.lat) > dLat || Math.abs(o.lo - h.lon) > dLon) return;
+        var d = dist(h.lon, h.lat, o.lo, o.la);
+        if (d > cfg.max_radius) return;
+        var it = { n: o.n, t: o.t, a: o.a, lo: o.lo, la: o.la, d: Math.round(d) };
+        if (o.u) it.u = o.u;
+        if (o.n === h.hira_name && d < 300) it.self = 1;
+        out.push(it);
+      });
+      out.sort(function (x, y) { return x.d - y.d; });
+    } else if (cl) {
+      cl.c.items.forEach(function (a) {
+        var d = dist(h.lon, h.lat, a[4], a[5]);
+        if (d > cfg.max_radius) return;
+        var it = { n: a[0], t: a[1], c: a[2], a: a[3], lo: a[4], la: a[5], d: Math.round(d) };
+        if (a[6]) it.u = a[6];
+        if (a[0] === h.hira_name && d < 300) it.self = 1;
+        out.push(it);
+      });
+      out.sort(function (x, y) { return x.d - y.d; });
+    } else {
+      out = ((D.hospitals || {})[id] || {}).items || [];
+    }
+    itemCache[id] = out;
+    return out;
+  }
+  function fetchedOf(id) {
+    if (INST && INST.version === 3) return INST.fetched_max;
+    var cl = clusterOf(id);
+    if (cl) return cl.c.fetched;
+    var d = (D.hospitals || {})[id];
+    return d ? d.fetched : null;
+  }
   function counts(id, r) {
     var c = { total: 0 };
     TYPES.forEach(function (t) { c[t.key] = 0; });
@@ -209,12 +296,13 @@
   });
 
   // ----- 지도
-  var map = null, layer = null, canvas = null, markers = {}, hl = null;
+  var map = null, layer = null, canvas = null, markers = {}, hl = null, outLayer = null, OUT_ZOOM = 12, OUT_MAX = 6000;
   if (window.L) {
     var h0 = hosp(st.h);
     map = L.map('map', { scrollWheelZoom: false, preferCanvas: true }).setView([h0.lat, h0.lon], 13);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap 기여자' }).addTo(map);
     canvas = L.canvas({ padding: 0.3 });
+    map.on('moveend', function () { safe(renderOutside); });
   } else {
     $('map').innerHTML = '<div class="nomap">지도 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. 아래 표는 그대로 볼 수 있습니다.</div>';
   }
@@ -262,15 +350,48 @@
         GREENS.map(function (g, i) { return '<span><span class="sw" style="background:' + g + '"></span>' + (i === 0 ? '낮음' : (i === GREENS.length - 1 ? '높음' : '')) + '</span>'; }).join('');
     }
     L.circle([h.lat, h.lon], { radius: r, color: '#b03a2e', weight: 2, fill: false }).addTo(layer);
+    var big = r >= 30000;
     items(st.h).forEach(function (it, i) {
       if (it.self || it.d > r || !st.show[it.t]) return;
-      markers[i] = L.circleMarker([it.la, it.lo], { renderer: canvas, radius: it.t === 'clinic' ? 3.5 : 6, color: '#fff', weight: 1, fillColor: TYPE[it.t].color, fillOpacity: 0.95 })
+      markers[i] = L.circleMarker([it.la, it.lo], { renderer: canvas, radius: it.t === 'clinic' ? (big ? 2 : 3.5) : (big ? 3.5 : 6), color: '#fff', weight: big ? 0.5 : 1, fillColor: TYPE[it.t].color, fillOpacity: 0.95 })
         .bindPopup('<b>' + esc(it.n) + '</b><br>' + TYPE[it.t].label + ' · ' + fmt(it.d) + 'm<br>' + esc(it.a)).addTo(layer);
     });
     L.circleMarker([h.lat, h.lon], { radius: 10, color: '#fff', weight: 2, fillColor: '#c0392b', fillOpacity: 1 })
       .bindTooltip(esc(h.label) + '<br>' + esc(h.addr)).addTo(layer);
     if (fit) map.fitBounds(L.latLng(h.lat, h.lon).toBounds(r * 2), { padding: [20, 20] });
+    renderOutside();
     $('legend').innerHTML = legend;
+  }
+  function kmText(d) { return d >= 1000 ? (Math.round(d / 100) / 10).toFixed(1) + 'km' : fmt(d) + 'm'; }
+  function renderOutside() {
+    if (!map) return;
+    if (outLayer) map.removeLayer(outLayer);
+    outLayer = L.layerGroup().addTo(map);
+    var note = $('outNote'), all = allItems(), z = map.getZoom();
+    if (!all.length) { note.textContent = ''; return; }
+    if (z < OUT_ZOOM) {
+      note.textContent = '지도를 더 확대하면(현재 ' + z + '단계, ' + OUT_ZOOM + '단계 이상) 반경 밖 다른 지역의 의료기관도 연한 점으로 표시됩니다.';
+      return;
+    }
+    var b = map.getBounds(), s = b.getSouth(), n = b.getNorth(), w = b.getWest(), e = b.getEast();
+    var h = hosp(st.h), r = st.r, list = [];
+    for (var i = 0; i < all.length; i++) {
+      var o = all[i];
+      if (!st.show[o.t] || o.la < s || o.la > n || o.lo < w || o.lo > e) continue;
+      var d = dist(h.lon, h.lat, o.lo, o.la);
+      if (d <= r) continue;
+      list.push([o, d]);
+    }
+    var hideClinic = list.length > OUT_MAX, shown = 0;
+    list.forEach(function (p) {
+      var o = p[0];
+      if (hideClinic && o.t === 'clinic') return;
+      L.circleMarker([o.la, o.lo], { renderer: canvas, radius: o.t === 'clinic' ? 2.5 : 4, color: '#fff', weight: 0.5, fillColor: TYPE[o.t].color, fillOpacity: 0.5 })
+        .bindPopup('<b>' + esc(o.n) + '</b><br>' + TYPE[o.t].label + ' · ' + esc(h.label) + '에서 ' + kmText(p[1]) + ' (반경 밖)<br>' + esc(o.a), { autoPan: false }).addTo(outLayer);
+      shown++;
+    });
+    note.textContent = shown ? '반경 밖 의료기관 ' + fmt(shown) + '곳을 연한 점으로 표시 중입니다' + (hideClinic ? ' (화면 안 기관이 많아 의원은 숨김, 더 확대하면 표시)' : '') + '. 개수 표와 병원 목록은 반경 안 기준입니다.'
+      : (hideClinic ? '화면 안 기관이 많아 의원은 숨겼습니다. 더 확대하면 표시됩니다.' : '이 화면에는 반경 밖 의료기관이 없습니다.');
   }
   function focusItem(i) {
     var it = items(st.h)[i];
@@ -343,6 +464,113 @@
       (rows || '<tr><td class="l" colspan="4">' + (all.length ? '조건에 맞는 기관이 없습니다.' : '병원 자료 수집 전입니다. 자동 갱신 첫 실행이 끝나면 표시됩니다.') + '</td></tr>') + '</tbody>';
     $('moreBox').innerHTML = list.length > st.listN ? '<button class="pill" id="moreBtn">더 보기 (' + fmt(list.length - st.listN) + '곳 남음)</button>' : '';
   }
+  // ----- 시도 전체 인구 추이
+  var SERIES = '#257de0';
+  function ymAdd(ym, k) { var y = +ym.slice(0, 4), m = +ym.slice(4) - 1 + k; return String(y + Math.floor(m / 12)) + ('0' + ((m % 12 + 12) % 12 + 1)).slice(-2); }
+  function signed(n) { return (n > 0 ? '+' : (n < 0 ? '−' : '')) + fmt(Math.abs(n)); }
+  function signedPct(n) { return (n > 0 ? '+' : (n < 0 ? '−' : '')) + (Math.round(Math.abs(n) * 100) / 100).toFixed(2) + '%'; }
+  function man(v) { var x = Math.round(v / 1000) / 10; return x.toLocaleString('ko-KR') + '만'; }
+  function trendData() {
+    var T = D.trend || {}, reg = (T.regions || {})[st.h];
+    if (!reg) return null;
+    var ser = (T.series || {})[reg.sido] || {};
+    var ms = Object.keys(ser).sort();
+    return { sido: reg.sido, months: ms, vals: ms.map(function (m) { return ser[m].t; }), src: T.source, updated: T.updated };
+  }
+  function renderTrend() {
+    var h = hosp(st.h), td = trendData(), body = $('trendBody');
+    var sido = td ? td.sido : String(h.addr || '').split(' ')[0];
+    if (!td || td.months.length < 2) {
+      $('trendTitle').innerHTML = esc(sido) + ' 전체 인구 추이';
+      body.innerHTML = '<div class="warn">시도 인구 추이 자료 수집 전입니다. 자동 갱신의 인구 추이(trend) 단계가 끝나면 표시됩니다.</div>';
+      return;
+    }
+    var ms = td.months, vs = td.vals, n = ms.length, last = vs[n - 1];
+    $('trendTitle').innerHTML = esc(sido) + ' 전체 인구 추이<small>월말 주민등록 인구 · ' + ymText(ms[0]) + ' ~ ' + ymText(ms[n - 1]) + ' · ' + esc(h.label) + '이 있는 시도</small>';
+    var tiles = [['최근 인구', fmt(last) + '명', ymText(ms[n - 1]) + ' 기준']];
+    var yi = ms.indexOf(ymAdd(ms[n - 1], -12));
+    if (yi >= 0) { var d1 = last - vs[yi]; tiles.push(['전년 같은 달 대비', signed(d1) + '명', signedPct(d1 / vs[yi] * 100) + ' · ' + ymText(ms[yi]) + ' 대비']); }
+    var d0 = last - vs[0];
+    tiles.push(['조회 기간 전체 변화', signed(d0) + '명', signedPct(d0 / vs[0] * 100) + ' · ' + ymText(ms[0]) + ' 대비']);
+    var cw = Math.round(body.getBoundingClientRect().width) || 1000, narrow = cw < 600;
+    var W = Math.max(300, Math.min(1100, cw)), H = narrow ? 220 : 260, PL = narrow ? 50 : 64, PR = narrow ? 16 : 28, PT = 30, PB = 34, pw = W - PL - PR, ph = H - PT - PB;
+    var lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs), pad = Math.max((hi - lo) * 0.15, hi * 0.001);
+    var steps = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000], step = steps[steps.length - 1];
+    for (var a = 0; a < steps.length; a++) { if ((hi - lo + 2 * pad) / steps[a] <= 5) { step = steps[a]; break; } }
+    var y0 = Math.floor((lo - pad) / step) * step, y1 = Math.ceil((hi + pad) / step) * step;
+    function X(i) { return PL + (n === 1 ? pw / 2 : i * pw / (n - 1)); }
+    function Y(v) { return PT + ph - (v - y0) / (y1 - y0) * ph; }
+    var svg = '<svg id="trendSvg" viewBox="0 0 ' + W + ' ' + H + '" tabindex="0" role="img" aria-label="' + esc(sido) + ' 월말 인구 추이, ' + ymText(ms[0]) + ' ' + fmt(vs[0]) + '명에서 ' + ymText(ms[n - 1]) + ' ' + fmt(last) + '명. 방향키로 달을 옮겨 볼 수 있음">';
+    for (var tv = y0; tv <= y1 + 0.5; tv += step) {
+      svg += '<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + Y(tv) + '" y2="' + Y(tv) + '" stroke="#e6ebe9" stroke-width="1"></line>';
+      svg += '<text x="' + (PL - 8) + '" y="' + (Y(tv) + 4) + '" text-anchor="end" font-size="11" fill="#66756f">' + man(tv) + '</text>';
+    }
+    var lastX = -999, firstJan = -1;
+    for (var q = 0; q < n; q++) if (ms[q].slice(4) === '01') { firstJan = q; break; }
+    for (var i = 0; i < n; i++) {
+      var jan = ms[i].slice(4) === '01';
+      var room = X(i) - lastX >= 48 && (i !== 0 || jan || firstJan < 0 || X(firstJan) - X(0) >= 48);
+      if ((i === 0 || jan) && room) {
+        var lab = i === 0 ? ms[i].slice(0, 4) + '.' + (+ms[i].slice(4)) : ms[i].slice(0, 4);
+        svg += '<line x1="' + X(i) + '" x2="' + X(i) + '" y1="' + (PT + ph) + '" y2="' + (PT + ph + 4) + '" stroke="#c9d3cf" stroke-width="1"></line>';
+        svg += '<text x="' + X(i) + '" y="' + (PT + ph + 18) + '" text-anchor="middle" font-size="11" fill="#66756f">' + lab + '</text>';
+        lastX = X(i);
+      }
+    }
+    svg += '<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + (PT + ph) + '" y2="' + (PT + ph) + '" stroke="#c9d3cf" stroke-width="1"></line>';
+    svg += '<line id="trendCross" x1="0" x2="0" y1="' + PT + '" y2="' + (PT + ph) + '" stroke="#9aa8a3" stroke-width="1" visibility="hidden"></line>';
+    svg += '<path d="' + vs.map(function (v, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }).join('') + '" fill="none" stroke="' + SERIES + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>';
+    svg += '<circle cx="' + X(n - 1) + '" cy="' + Y(last) + '" r="4" fill="' + SERIES + '" stroke="#fff" stroke-width="2"></circle>';
+    svg += '<text x="' + (X(n - 1) - 6) + '" y="' + (Y(last) - 10) + '" text-anchor="end" font-size="12" font-weight="700" fill="#1d2b28">' + fmt(last) + '명</text>';
+    svg += '<circle id="trendHover" cx="0" cy="0" r="5" fill="' + SERIES + '" stroke="#fff" stroke-width="2" visibility="hidden"></circle>';
+    svg += '<rect x="' + PL + '" y="' + PT + '" width="' + pw + '" height="' + ph + '" fill="transparent"></rect></svg>';
+    var rows = '';
+    for (var j = n - 1; j >= 0; j--) rows += '<tr><td>' + ymText(ms[j]) + '</td><td>' + fmt(vs[j]) + '</td><td>' + (j > 0 ? signed(vs[j] - vs[j - 1]) : '-') + '</td></tr>';
+    body.innerHTML = '<div class="tiles trend-tiles">' + tiles.map(function (t) { return '<div class="tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('') + '</div>' +
+      '<div class="trend-wrap" id="trendWrap">' + svg + '<div class="trend-tip" id="trendTip"></div></div>' +
+      '<div class="note" style="margin-top:6px">세로축은 변화가 보이도록 0이 아닌 값에서 시작합니다. 그래프에 마우스를 올리거나, 그래프를 누른 뒤 방향키로 달별 값을 볼 수 있습니다.</div>' +
+      '<details class="tview" id="trendTable"' + (st.trendOpen ? ' open' : '') + '><summary>월별 표 보기 (' + n + '개월)</summary><div class="scroll" style="max-height:280px;margin-top:6px"><table><thead><tr><th>월</th><th>인구</th><th>전월 대비</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>' +
+      '<div class="note" style="margin-top:6px">출처: ' + esc(td.src || '행정안전부 주민등록 인구') + ' (공공데이터포털, 2022년 10월부터 제공) · 자료 갱신 ' + esc(td.updated || '-') + '</div>';
+    $('trendTable').addEventListener('toggle', function () { st.trendOpen = this.open; });
+    var el = $('trendSvg'), tip = $('trendTip'), cross = $('trendCross'), dot = $('trendHover'), wrap = $('trendWrap'), cur = n - 1;
+    function line(cls, text, key) {
+      var d = document.createElement('div'); d.className = cls;
+      if (key) { var k = document.createElement('span'); k.className = 'key'; d.appendChild(k); }
+      d.appendChild(document.createTextNode(text)); return d;
+    }
+    function show(i) {
+      cur = i;
+      cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+      dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(vs[i])); dot.setAttribute('visibility', 'visible');
+      tip.textContent = '';
+      tip.appendChild(line('tv1', fmt(vs[i]) + '명'));
+      tip.appendChild(line('tk', sido + ' · ' + ymText(ms[i]), true));
+      tip.appendChild(line('tk', i > 0 ? '전월 대비 ' + signed(vs[i] - vs[i - 1]) + '명' : '조회 시작 달'));
+      tip.style.display = 'block';
+      var r = el.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+      var px = X(i) / W * r.width + r.left - wr.left, py = Y(vs[i]) / H * r.height + r.top - wr.top;
+      var left = px + 14;
+      if (left + tip.offsetWidth > wr.width) left = px - 14 - tip.offsetWidth;
+      tip.style.left = Math.max(0, left) + 'px';
+      tip.style.top = Math.max(0, py - tip.offsetHeight / 2) + 'px';
+    }
+    function hide() { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); }
+    el.addEventListener('pointermove', function (e) {
+      var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
+      show(Math.max(0, Math.min(n - 1, Math.round((x - PL) / pw * (n - 1)))));
+    });
+    el.addEventListener('pointerleave', function () { if (document.activeElement !== el) hide(); });
+    el.addEventListener('focus', function () { show(cur); });
+    el.addEventListener('blur', hide);
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        show(e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : Math.max(0, Math.min(n - 1, cur + (e.key === 'ArrowLeft' ? -1 : 1))));
+      }
+    });
+  }
+  var trendTimer = null;
+  window.addEventListener('resize', function () { clearTimeout(trendTimer); trendTimer = setTimeout(function () { safe(renderTrend); }, 150); });
   function renderCompare() {
     $('cmpTitle').innerHTML = '병원 ' + cfg.hospitals.length + '곳 비교<small>60세 이상 비율과 병원 수는 ' + km(st.r) + ' 기준</small>';
     var h = '<thead><tr><th>병원</th>' + cfg.radii.map(function (r) { return '<th>인구 ' + km(r) + '</th>'; }).join('') + '<th>60세 이상</th>' +
@@ -367,15 +595,19 @@
       '<tr class="tot"><td>합계</td><td></td><td></td><td></td><td>' + fmt(s.t) + '</td></tr></tbody>';
   }
   function renderWarn() {
-    var msg = [], hs = (D.status || {}).hospitals || {};
+    var msg = [], hs = (D.status || {}).hospitals || {}, cl = clusterOf(st.h), hk = cl ? cl.id : st.h;
     if (!items(st.h).length) msg.push('이 병원의 주변 의료기관 자료가 아직 없습니다. 자동 갱신이 끝나면 표시됩니다.');
-    else if (hs[st.h] && hs[st.h].ok === false) msg.push('최근 병원 자료 갱신이 실패해 ' + esc(D.hospitals[st.h].fetched) + ' 자료를 보여 줍니다.');
+    else if (hs[hk] && hs[hk].ok === false) msg.push('최근 병원 자료 갱신이 실패해 ' + esc(fetchedOf(st.h)) + ' 자료를 보여 줍니다.');
+    if (hs[hk] && hs[hk].warn) msg.push('병원 자료 확인 필요: ' + esc(hs[hk].warn));
+    if (INST && INST.version === 3 && hs.failed && hs.failed.length) msg.push('최근 갱신에서 일부 지역(' + hs.failed.length + '건)의 병원 자료를 받지 못해 그 지역은 이전 자료로 표시합니다.');
     var s = stats(st.h, st.r);
+    if (!((D.fractions[st.h] || {})[String(st.r)])) msg.push('이 반경의 인구 계산 자료가 아직 없습니다. 자동 갱신의 경계 단계가 끝나면 표시됩니다.');
     if (s.miss.length) msg.push('인구 자료가 없는 행정동 ' + s.miss.length + '곳은 반경 인구에서 빠졌습니다.');
     $('dataWarn').innerHTML = msg.length ? '<div class="warn">' + msg.join('<br>') + '</div>' : '';
   }
   function renderFooter() {
-    var hf = cfg.hospitals.map(function (x) { var d = (D.hospitals || {})[x.id]; return d ? esc(x.label) + ' ' + esc(d.fetched) : null; }).filter(Boolean);
+    var hf = (INST && INST.version === 3) ? ['전국 ' + fmt(allItems().length) + '곳, ' + esc(INST.fetched_min) + ' ~ ' + esc(INST.fetched_max)]
+      : cfg.hospitals.map(function (x) { var f = fetchedOf(x.id); return f ? esc(x.label) + ' ' + esc(f) : null; }).filter(Boolean);
     $('footer').innerHTML =
       '기준: 인구 ' + ymText(D.population.statsYm) + ' · 병원 ' + (hf.length ? hf.join(', ') + ' 수집' : '수집 전') + ' · 경계 ' + esc(D.boundaryVersion || '-') + ' · 화면 자료 생성 ' + esc(D.built) + '<br>' +
       '계산: 반경 인구 = 행정동 인구 × 행정동 면적 중 반경 안에 든 비율 (인구가 행정동 안에 고르게 산다고 가정한 추정치). 병원 수는 중심 병원 자신을 빼고 세며, 대학병원은 상급종합병원과 이름에 대학이 들어간 종합병원입니다.<br>' +
@@ -387,7 +619,7 @@
   function render(fit) {
     [renderControls, renderWarn].forEach(function (f) { safe(f); });
     safe(renderMap, fit);
-    [renderCounts, renderPop, renderAge, renderList, renderCompare, renderDongs, renderFooter].forEach(function (f) { safe(f); });
+    [renderCounts, renderPop, renderAge, renderList, renderTrend, renderCompare, renderDongs, renderFooter].forEach(function (f) { safe(f); });
   }
   render(true);
 })();
