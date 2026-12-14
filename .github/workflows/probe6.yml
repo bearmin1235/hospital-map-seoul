@@ -1,0 +1,27 @@
+name: probe-api6
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run probe6
+        timeout-minutes: 120
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 -u scripts/probe6.py
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add probe6 || true
+          git commit -m "probe6 results" || echo "nothing to commit"
+          git pull --rebase origin main || true
+          git push
