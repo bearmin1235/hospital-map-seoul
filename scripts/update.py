@@ -1,8 +1,8 @@
 """
 병원 주변 지도 데이터 갱신 스크립트
 
-실행: python3 -u scripts/update.py [boundary] [population] [hospitals] [build]
-      인자를 주지 않으면 전부 실행함 (boundary -> population -> hospitals -> build)
+실행: python3 -u scripts/update.py [boundary] [population] [trend] [hospitals] [build]
+      인자를 주지 않으면 전부 실행함 (boundary -> population -> trend -> hospitals -> build)
 
 필요한 환경변수: DATA_GO_KR_KEY (공공데이터포털 서비스키, GitHub Secret으로 전달)
 외부 라이브러리 없이 파이썬 표준 라이브러리만 사용함.
@@ -10,6 +10,7 @@
 데이터 출처
   병원: 건강보험심사평가원 병원정보서비스 (getHospBasisList)
   인구: 행정안전부 행정동별(통반단위) 성/연령별 주민등록 인구수 (selectAdmmSexdAgePpltn)
+  시도 인구 추이: 행정안전부 법정동별(행정동 통반단위) 성/연령별 주민등록 인구수 (selectStdgSexdAgePpltn, 광역시도 단위)
   경계: 통계청 SGIS 행정동 경계 (vuski/admdongkor, CC BY 4.0)
 """
 import os, sys, json, time, math, hashlib, datetime, subprocess, glob, shutil, tempfile, threading, re
@@ -19,6 +20,8 @@ import xml.etree.ElementTree as ET
 KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
 HIRA_URL = os.environ.get("HIRA_URL", "https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList")
 POP_URL = os.environ.get("POP_URL", "https://apis.data.go.kr/1741000/admmSexdAgePpltn/selectAdmmSexdAgePpltn")
+STDG_URL = os.environ.get("STDG_URL", "https://apis.data.go.kr/1741000/stdgSexdAgePpltn/selectStdgSexdAgePpltn")
+TREND_START = "202210"  # 법정동별 인구 API 조회 가능 시작월 (공공데이터포털 안내 기준)
 VUSKI_URL = os.environ.get("VUSKI_URL", "https://github.com/vuski/admdongkor.git")
 DATA = os.environ.get("DATA_DIR", "data")
 KST = datetime.timezone(datetime.timedelta(hours=9))
@@ -297,14 +300,17 @@ def compute_boundary(cfg, features, version):
         if code not in used:
             continue
         x0, y0, x1, y1 = bbox_of(f["geometry"])
-        proj = projector((x0 + x1) / 2, (y0 + y1) / 2)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        near = min(haversine(h["lon"], h["lat"], cx, cy) for h in cfg["hospitals"])
+        tol = 0.00006 if near <= 15000 else 0.0003
+        proj = projector(cx, cy)
         a = 0.0
         geom = []
         for poly in polys_of(f["geometry"]):
             rings = []
             for k, ring in enumerate(poly):
                 a += (1 if k == 0 else -1) * area(proj(ring))
-                s = simplify([(round(p[0], 6), round(p[1], 6)) for p in ring], 0.00006)
+                s = simplify([(round(p[0], 6), round(p[1], 6)) for p in ring], tol)
                 rings.append([[round(p[0], 5), round(p[1], 5)] for p in s])
             geom.append(rings)
         areas[code] = round(a / 1e6, 4)
@@ -315,7 +321,8 @@ def compute_boundary(cfg, features, version):
                       "geometry": {"type": "MultiPolygon", "coordinates": geom}})
     save("boundary.json", {"type": "FeatureCollection", "version": version, "features": feats})
     save("fractions.json", {"version": version, "config_hash": config_hash(cfg), "computed": now_kst(),
-                            "fractions": fractions, "areas": areas})
+                            "fractions": fractions, "areas": areas,
+                            "all_codes": sorted(f["properties"]["adm_cd2"] for f in features)})
     log("[경계] 저장: 표시용 행정동 %d개" % len(feats))
 
 
@@ -387,14 +394,17 @@ def population_step(cfg, status):
         log("[인구] %s 자료 없음 %s" % (ym, err))
     if not latest:
         raise RuntimeError("최근 4개월 인구 자료를 받지 못함")
-    missing_before = [c for c in codes if c not in pop["dongs"]]
-    if pop.get("statsYm") == latest and not missing_before and pop.get("source") == "api":
+    done = set()
+    if pop.get("source") == "api":
+        done = {c[:5] + "00000" for c, v in pop["dongs"].items() if v.get("ym") == latest}
+    todo = [s for s in sggs if s not in done]
+    if not todo:
         log("[인구] 최신(%s) 그대로이므로 생략" % latest)
         return False
-    log("[인구] %s 기준, 시군구 %d곳 조회" % (latest, len(sggs)))
+    log("[인구] %s 기준, 시군구 %d곳 조회 (전체 %d곳 중 아직 안 받은 곳)" % (latest, len(todo), len(sggs)))
     dongs = dict(pop["dongs"])
     failed = []
-    for sgg in sggs:
+    for sgg in todo:
         rows, err = fetch_pop(sgg, latest)
         if rows is None:
             failed.append(sgg)
@@ -410,10 +420,196 @@ def population_step(cfg, status):
                            "am": [to_int(r.get("male%dAgeNmprCnt" % d)) for d in DECADES],
                            "af": [to_int(r.get("feml%dAgeNmprCnt" % d)) for d in DECADES]}
         log("[인구] %s: %d개 동" % (sgg, len(rows)))
-    missing = [c for c in codes if c not in dongs]
+    merged, notes = merge_orphans(dongs, boundary, load("fractions.json", {}).get("all_codes"))
+    missing = [c for c in codes if c not in merged]
     save("population.json", {"statsYm": latest, "source": "api", "updated": now_kst(), "dongs": dongs})
     status["population"] = {"statsYm": latest, "updated": now_kst(), "failed": failed, "missing": missing,
-                            "ok": not failed}
+                            "merged": notes, "ok": not failed}
+    return True
+
+
+def merge_orphans(dongs, boundary, all_codes=None):
+    """경계 파일 전체에 없는 인구 행정동(출장소, 경계보다 늦게 나뉜 동)을 같은 시군구의 경계 행정동에 합침"""
+    names = {f["properties"]["code"]: f["properties"]["name"] for f in boundary["features"]}
+    known = set(all_codes or []) | set(names)
+    out = {c: v for c, v in dongs.items() if c in names}
+    copied, notes = set(), []
+
+    def base(n):
+        return re.sub(r"제?\d+", "", n or "")
+
+    def stem(n):
+        return re.sub(r"(읍|면|동)$", "", n or "")
+    for oc in sorted(dongs):
+        if oc in known:
+            continue
+        ov = dongs[oc]
+        on = ov.get("n", "")
+        same = [c for c in names if c[:5] == oc[:5]]
+        if not same:
+            continue
+        cands = [c for c in same if names[c] and on != names[c] and on.startswith(names[c])]
+        if len(cands) != 1 and on.endswith("출장소"):
+            st = [c for c in same if len(stem(names[c])) >= 2 and on.startswith(stem(names[c]))]
+            st.sort(key=lambda c: -len(stem(names[c])))
+            cands = st[:1] if st and (len(st) == 1 or len(stem(names[st[0]])) > len(stem(names[st[1]]))) else []
+        if len(cands) != 1:
+            cands = [c for c in same if c not in dongs and base(names[c]) == base(on)]
+        if len(cands) != 1:
+            cands = [c for c in same if c not in dongs]
+        if len(cands) != 1:
+            continue
+        tgt = cands[0]
+        if tgt not in copied:
+            cur = out.get(tgt)
+            cur = dict(cur) if cur else {"n": names[tgt], "g": ov.get("g", ""), "ym": ov.get("ym"), "t": 0, "m": 0,
+                                         "f": 0, "am": [0] * 11, "af": [0] * 11}
+            cur["am"], cur["af"] = list(cur["am"]), list(cur["af"])
+            out[tgt] = cur
+            copied.add(tgt)
+        cur = out[tgt]
+        for k in ("t", "m", "f"):
+            cur[k] += ov.get(k, 0)
+        cur["am"] = [a + b for a, b in zip(cur["am"], ov.get("am", [0] * 11))]
+        cur["af"] = [a + b for a, b in zip(cur["af"], ov.get("af", [0] * 11))]
+        cur["merged"] = cur.get("merged", []) + [on]
+        notes.append("%s(%s) -> %s(%s)" % (on, oc, names[tgt], tgt))
+    return out, notes
+
+
+# ---------------------------------------------------------------- 2-1) 시도 전체 인구 추이
+
+def ym_add(ym, k):
+    y, m = int(ym[:4]), int(ym[4:]) - 1 + k
+    return "%04d%02d" % (y + m // 12, m % 12 + 1)
+
+
+def point_in_geom(lon, lat, geom):
+    def inside(ring):
+        c = False
+        n = len(ring)
+        for i in range(n):
+            x1, y1 = ring[i]
+            x2, y2 = ring[(i + 1) % n]
+            if (y1 > lat) != (y2 > lat) and lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1:
+                c = not c
+        return c
+    for poly in polys_of(geom):
+        if poly and inside(poly[0]) and not any(inside(h) for h in poly[1:]):
+            return True
+    return False
+
+
+def hospital_regions(cfg):
+    """병원 좌표가 속한 행정동으로 시도 이름과 코드를 정함 (config의 sido, sido_code가 있으면 그것을 씀)"""
+    boundary = load("boundary.json", {"features": []})
+    out = {}
+    for h in cfg["hospitals"]:
+        if h.get("sido") and h.get("sido_code"):
+            out[h["id"]] = {"sido": h["sido"], "code": h["sido_code"]}
+            continue
+        for f in boundary["features"]:
+            if point_in_geom(h["lon"], h["lat"], f["geometry"]):
+                out[h["id"]] = {"sido": f["properties"]["sido"], "code": f["properties"]["code"][:2] + "00000000"}
+                break
+    return out
+
+
+def fetch_trend(code, lv, fr, to):
+    rows, page = [], 1
+    while True:
+        st, tx = get_retry(STDG_URL, {"stdgCd": code, "srchFrYm": fr, "srchToYm": to, "lv": lv, "regSeCd": 1,
+                                      "type": "JSON", "numOfRows": 100, "pageNo": page},
+                           "시도 인구 추이 %s~%s lv%d p%d" % (fr, to, lv, page))
+        head, it = pop_items(tx)
+        if head is None:
+            return None, "status=%s %s" % (st, clean(tx)[:200])
+        rc = str(head.get("resultCode", ""))
+        if rc == "3":
+            return rows, ""
+        if rc not in ("0", "00"):
+            return None, "resultCode=%s %s" % (rc, head.get("resultMsg"))
+        rows += it
+        if len(rows) >= to_int(head.get("totalCount")) or not it:
+            return rows, ""
+        page += 1
+
+
+def trend_step(cfg, status):
+    regions = hospital_regions(cfg)
+    sidos = {}
+    for r in regions.values():
+        sidos[r["sido"]] = r["code"]
+    if not sidos:
+        raise RuntimeError("병원이 속한 시도를 찾지 못함")
+    tr = load("trend.json", {"series": {}})
+    series = tr.setdefault("series", {})
+    for s in sidos:
+        series.setdefault(s, {})
+    last = month_list(1)[0]
+    months = []
+    m = TREND_START
+    while m <= last:
+        months.append(m)
+        m = ym_add(m, 1)
+    missing = [m for m in months if any(m not in series[s] for s in sidos)]
+    tr["regions"] = regions
+    if not missing:
+        log("[추이] 새로 받을 달이 없어 생략 (최근 %s)" % last)
+        save("trend.json", tr)
+        return False
+    windows, cur = [], []
+    for m in missing:
+        if cur and (ym_add(cur[-1], 1) != m or len(cur) == 3):
+            windows.append(cur)
+            cur = []
+        cur.append(m)
+    if cur:
+        windows.append(cur)
+    log("[추이] %s 시도, 빈 달 %d개를 %d번에 나눠 조회" % (", ".join(sidos), len(missing), len(windows)))
+    failed = []
+
+    def take(rows, w, only=None):
+        for r in rows:
+            ym = str(r.get("statsYm") or (w[0] if len(w) == 1 else ""))
+            name = r.get("ctpvNm", "")
+            if only:
+                name = only
+            if name in sidos and ym in w:
+                series[name][ym] = {"t": to_int(r.get("totNmprCnt")), "m": to_int(r.get("maleNmprCnt")),
+                                    "f": to_int(r.get("femlNmprCnt"))}
+
+    for w in windows:
+        rows, err = fetch_trend("1100000000", 1, w[0], w[-1])
+        if rows is None:
+            failed.append("%s~%s: %s" % (w[0], w[-1], err))
+            log("[추이] %s~%s 실패: %s" % (w[0], w[-1], err))
+            continue
+        if rows and len(w) > 1 and any(not r.get("statsYm") for r in rows):
+            for m in w:
+                rm, err = fetch_trend("1100000000", 1, m, m)
+                if rm is None:
+                    failed.append("%s: %s" % (m, err))
+                    continue
+                take(rm, [m])
+        else:
+            take(rows, w)
+        for s, code in sidos.items():
+            lack = [m for m in w if m not in series[s]]
+            if lack and rows:
+                for m in lack:
+                    rm, err = fetch_trend(code, 5, m, m)
+                    if rm is None:
+                        failed.append("%s %s: %s" % (s, m, err))
+                        continue
+                    take(rm, [m], only=s)
+        log("[추이] %s~%s 완료" % (w[0], w[-1]))
+    tr["updated"] = now_kst()
+    tr["source"] = "행정안전부 법정동별(행정동 통반단위) 성/연령별 주민등록 인구수, 광역시도 단위"
+    save("trend.json", tr)
+    got = {s: len(v) for s, v in series.items() if s in sidos}
+    status["trend"] = {"updated": now_kst(), "months": got, "failed": failed, "ok": not failed}
+    log("[추이] 저장: " + ", ".join("%s %d개월" % kv for kv in got.items()))
     return True
 
 
@@ -429,17 +625,17 @@ def hira_items(text):
     return code, (int(total) if total and total.isdigit() else None), [{c.tag: (c.text or "") for c in it} for it in root.iter("item")]
 
 
-def fetch_hira(h, cl, radius):
+def fetch_hira(params, label):
     rows, page = [], 1
     while True:
-        st, tx = get_retry(HIRA_URL, {"xPos": h["lon"], "yPos": h["lat"], "radius": radius, "clCd": cl,
-                                      "pageNo": page, "numOfRows": 500},
-                           "병원 %s clCd=%s p%d" % (h["label"], cl, page))
+        q = dict(params)
+        q.update({"pageNo": page, "numOfRows": 500})
+        st, tx = get_retry(HIRA_URL, q, "병원 %s p%d" % (label, page), tries=6)
         code, total, it = hira_items(tx)
         if code is None or (code not in ("00", "0")):
             return None, "status=%s code=%s %s" % (st, code, clean(tx)[:200])
         rows += it
-        log("  [%s clCd=%s] page %d: 이번 %d건, 누적 %d / 총 %s" % (h["label"], cl, page, len(it), len(rows), total))
+        log("  [%s] page %d: 이번 %d건, 누적 %d / 총 %s" % (label, page, len(it), len(rows), total))
         if total is None or len(rows) >= total or not it:
             if total is not None and len(rows) < total:
                 return None, "건수 부족 %d / %d" % (len(rows), total)
@@ -466,45 +662,101 @@ def classify(cl, name):
     return t
 
 
+NEAR_MAX_AGE_H = 20        # 병원 4곳 반경(최대 반경) 안에 기관이 있는 시도: 매일 갱신
+FAR_MAX_AGE_H = 24 * 7 - 4  # 그 밖의 시도: 약 일주일마다 갱신
+
+
+def to_item(r, cl):
+    try:
+        lon, lat = float(r.get("XPos")), float(r.get("YPos"))
+    except (TypeError, ValueError):
+        return None
+    name = r.get("yadmNm", "")
+    t = classify(cl, name)
+    if not t:
+        return None
+    return [name, t, cl, r.get("sidoCd", ""), r.get("addr", ""), round(lon, 6), round(lat, 6),
+            norm_url(r.get("hospUrl", ""))]
+
+
+def age_hours(part):
+    try:
+        t = datetime.datetime.strptime(part["fetched"], "%Y-%m-%d %H:%M").replace(tzinfo=KST)
+        return (datetime.datetime.now(KST) - t).total_seconds() / 3600.0
+    except Exception:
+        return 1e9
+
+
 def hospitals_step(cfg, status):
-    data = load("hospitals.json", {})
-    st_h = status.setdefault("hospitals", {})
-    for idx, h in enumerate(cfg["hospitals"]):
-        log("[병원] (%d/%d) %s 반경 %dm 조회" % (idx + 1, len(cfg["hospitals"]), h["label"], cfg["max_radius"]))
-        items, err = [], ""
-        for cl in cfg["hira_cl_codes"]:
-            rows, err = fetch_hira(h, cl, cfg["max_radius"])
-            if rows is None:
-                break
-            for r in rows:
-                try:
-                    lon, lat = float(r.get("XPos")), float(r.get("YPos"))
-                except (TypeError, ValueError):
-                    continue
-                d = haversine(h["lon"], h["lat"], lon, lat)
-                if d > cfg["max_radius"]:
-                    continue
-                name = r.get("yadmNm", "")
-                t = classify(cl, name)
-                if not t:
-                    continue
-                it = {"n": name, "t": t, "c": cl, "a": r.get("addr", ""), "lo": round(lon, 6), "la": round(lat, 6),
-                      "d": int(round(d))}
-                url = norm_url(r.get("hospUrl", ""))
-                if url:
-                    it["u"] = url
-                if name == h["hira_name"] and d < 300:
-                    it["self"] = 1
-                items.append(it)
-        if err:
-            log("[병원] %s 실패, 이전 자료 유지: %s" % (h["label"], err))
-            st_h[h["id"]] = dict(st_h.get(h["id"], {}), ok=False, error=err, tried=now_kst())
+    """전국 의료기관(대학병원, 종합병원, 병원, 요양병원, 의원)을 받아 둠. 지도 어디로 옮겨도 표시하기 위함"""
+    old = load("hospitals.json", {})
+    data = old if old.get("version") == 3 else {"version": 3, "parts": {}, "sido_names": {}}
+    parts, names = data["parts"], data.setdefault("sido_names", {})
+    near = set()
+    for k, p in parts.items():
+        sido = k.split("|")[0]
+        if sido in near:
             continue
-        items.sort(key=lambda x: x["d"])
-        data[h["id"]] = {"fetched": now_kst(), "items": items}
+        for it in p["items"]:
+            if any(haversine(h["lon"], h["lat"], it[5], it[6]) <= cfg["max_radius"] for h in cfg["hospitals"]):
+                near.add(sido)
+                break
+    failed = []
+    national = [c for c in cfg["hira_cl_codes"] if c in ("01", "11")]
+    by_sido = [c for c in cfg["hira_cl_codes"] if c not in national]
+    sidos = {k.split("|")[0] for k in parts}
+    for cl in national:
+        keys = [k for k in parts if k.endswith("|" + cl)]
+        if keys and all(age_hours(parts[k]) < NEAR_MAX_AGE_H for k in keys):
+            log("[병원] 전국 clCd=%s 최신이라 생략" % cl)
+            continue
+        log("[병원] 전국 clCd=%s 조회" % cl)
+        rows, err = fetch_hira({"clCd": cl}, "전국 clCd=%s" % cl)
+        if rows is None:
+            failed.append("전국 clCd=%s: %s" % (cl, err))
+            log("[병원] 실패, 이전 자료 유지: " + err)
+            continue
+        groups = {}
+        for r in rows:
+            it = to_item(r, cl)
+            if it and it[3]:
+                groups.setdefault(it[3], []).append(it)
+                names[it[3]] = r.get("sidoCdNm", names.get(it[3], ""))
+        for k in keys:
+            if k.split("|")[0] not in groups:
+                del parts[k]
+        for sido, its in groups.items():
+            parts["%s|%s" % (sido, cl)] = {"fetched": now_kst(), "items": its}
+            sidos.add(sido)
         save("hospitals.json", data)
-        st_h[h["id"]] = {"ok": True, "fetched": now_kst(), "count": len(items)}
-        log("[병원] %s 완료: %d곳" % (h["label"], len(items)))
+    if not sidos:
+        # 전국 조회가 모두 실패하고 이전 자료도 없을 때만 쓰는 심평원 시도코드 예비 목록 (확인 필요한 값)
+        sidos = {"110000", "210000", "220000", "230000", "240000", "250000", "260000", "310000", "320000",
+                 "330000", "340000", "350000", "360000", "370000", "380000", "390000", "410000"}
+    order = sorted(sidos, key=lambda x: (x not in near, x))
+    total_jobs = len(order) * len(by_sido)
+    n = 0
+    for sido in order:
+        maxage = NEAR_MAX_AGE_H if (sido in near or not near) else FAR_MAX_AGE_H
+        for cl in by_sido:
+            n += 1
+            k = "%s|%s" % (sido, cl)
+            if k in parts and age_hours(parts[k]) < maxage:
+                continue
+            label = "%s(%s) clCd=%s, %d/%d" % (names.get(sido, ""), sido, cl, n, total_jobs)
+            log("[병원] " + label + " 조회")
+            rows, err = fetch_hira({"clCd": cl, "sidoCd": sido}, label)
+            if rows is None:
+                failed.append("%s: %s" % (label, err))
+                log("[병원] 실패, 이전 자료 유지: " + err)
+                continue
+            parts[k] = {"fetched": now_kst(), "items": [it for it in (to_item(r, cl) for r in rows) if it]}
+            save("hospitals.json", data)
+    save("hospitals.json", data)
+    count = sum(len(p["items"]) for p in parts.values())
+    status["hospitals"] = {"updated": now_kst(), "count": count, "parts": len(parts), "near_sidos": sorted(near),
+                           "failed": failed[:30], "ok": not failed}
+    log("[병원] 전국 %d곳 보관 (실패 %d건)" % (count, len(failed)))
     return True
 
 
@@ -515,13 +767,30 @@ def build_step(cfg, status):
     fr = load("fractions.json", {})
     pop = load("population.json", {"statsYm": None, "dongs": {}})
     hosp = load("hospitals.json", {})
-    codes = {f["properties"]["code"] for f in boundary["features"]}
+    trend = load("trend.json", {})
+    dongs, notes = merge_orphans(pop.get("dongs", {}), boundary, fr.get("all_codes"))
+    inst = {"clusters": {}}
+    if hosp.get("version") == 3:
+        keys = [t["key"] for t in cfg["types"]]
+        fetched = [p["fetched"] for p in hosp["parts"].values()] or [None]
+        inst = {"version": 3, "types": keys, "fetched_min": min(fetched), "fetched_max": max(fetched),
+                "items": [[it[0], keys.index(it[1]), it[4], round(it[5], 5), round(it[6], 5), it[7]]
+                          for k in sorted(hosp["parts"]) for it in hosp["parts"][k]["items"] if it[1] in keys]}
+    elif hosp.get("version") == 2:
+        for cid, c in hosp.get("clusters", {}).items():
+            inst["clusters"][cid] = {k: c[k] for k in ("fetched", "members", "lon", "lat", "radius", "items") if k in c}
+    else:
+        for hid, v in hosp.items():
+            inst["clusters"][hid] = {"fetched": v.get("fetched"), "members": [hid],
+                                     "items": [[i["n"], i["t"], i["c"], i.get("a", ""), i["lo"], i["la"], i.get("u", "")]
+                                               for i in v.get("items", [])]}
     site = {"config": cfg, "status": status, "built": now_kst(),
             "boundaryVersion": boundary.get("version"),
             "fractions": fr.get("fractions", {}), "areas": fr.get("areas", {}),
-            "population": {"statsYm": pop.get("statsYm"), "source": pop.get("source"),
-                           "dongs": {c: v for c, v in pop.get("dongs", {}).items() if c in codes}},
-            "hospitals": hosp}
+            "population": {"statsYm": pop.get("statsYm"), "source": pop.get("source"), "merged": notes,
+                           "dongs": dongs},
+            "trend": {"series": trend.get("series", {}), "regions": trend.get("regions", {}),
+                      "updated": trend.get("updated"), "source": trend.get("source")}}
     with open(path("site-data.js"), "w", encoding="utf-8") as f:
         f.write("window.SITE_DATA=")
         json.dump(site, f, ensure_ascii=False, separators=(",", ":"))
@@ -530,15 +799,19 @@ def build_step(cfg, status):
         f.write("window.BOUNDARY=")
         json.dump(boundary, f, ensure_ascii=False, separators=(",", ":"))
         f.write(";\n")
-    log("[화면] site-data.js, boundary.js 생성")
+    with open(path("inst.js"), "w", encoding="utf-8") as f:
+        f.write("window.INST=")
+        json.dump(inst, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";\n")
+    log("[화면] site-data.js, boundary.js, inst.js 생성")
 
 
 # ---------------------------------------------------------------- 실행
 
 def main():
-    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "population", "hospitals", "build"]
+    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "population", "trend", "hospitals", "build"]
     if "all" in steps:
-        steps = ["boundary", "population", "hospitals", "build"]
+        steps = ["boundary", "population", "trend", "hospitals", "build"]
     force = "--force" in sys.argv
     with open(path("config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
@@ -556,6 +829,10 @@ def main():
                 if not KEY and "POP_URL" not in os.environ:
                     raise RuntimeError("DATA_GO_KR_KEY 없음")
                 population_step(cfg, status)
+            elif step == "trend":
+                if not KEY and "STDG_URL" not in os.environ:
+                    raise RuntimeError("DATA_GO_KR_KEY 없음")
+                trend_step(cfg, status)
             elif step == "hospitals":
                 if not KEY and "HIRA_URL" not in os.environ:
                     raise RuntimeError("DATA_GO_KR_KEY 없음")
@@ -576,4 +853,5 @@ def main():
         sys.exit(1)
 
 
-main()
+if os.environ.get("UPDATE_PY_IMPORT") != "1":
+    main()
