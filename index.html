@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>병원 주변 지도</title>
+<title>병원 전국 지도</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
   :root { --ink:#1d2b28; --muted:#66756f; --line:#dfe7e3; --bg:#f2f6f4; --brand:#123f3a; --accent:#0b7a5c; --card:#fff; }
@@ -72,7 +72,7 @@
 <header>
   <div class="wrap">
     <div class="eyebrow">NEARBY HOSPITALS</div>
-    <h1 id="title">병원 주변 지도</h1>
+    <h1 id="title">병원 전국 지도</h1>
     <p id="subtitle"></p>
   </div>
 </header>
@@ -164,9 +164,11 @@
   function isNat() { return !isFinite(st.r); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function hosp(id) { for (var i = 0; i < cfg.hospitals.length; i++) if (cfg.hospitals[i].id === id) return cfg.hospitals[i]; }
+  function iGa(w) { w = String(w || ''); var c = w.charCodeAt(w.length - 1); return w + ((c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 === 0) ? '가' : '이'); }
   function ymText(ym) { return ym ? ym.slice(0, 4) + '년 ' + parseInt(ym.slice(4), 10) + '월 말' : '-'; }
 
   $('title').textContent = cfg.title;
+  if (cfg.title) document.title = cfg.title;
   $('subtitle').textContent = cfg.subtitle;
 
   var cache = {};
@@ -365,7 +367,7 @@
         .bindPopup('<b>' + esc(it.n) + '</b><br>' + TYPE[it.t].label + ' · ' + fmt(it.d) + 'm<br>' + esc(it.a)).addTo(layer);
     });
     L.circleMarker([h.lat, h.lon], { radius: 10, color: '#fff', weight: 2, fillColor: '#c0392b', fillOpacity: 1 })
-      .bindTooltip(esc(h.label) + '<br>' + esc(h.addr)).addTo(layer);
+      .bindTooltip(esc(h.label) + (h.planned ? ' (개원 예정)' : '') + '<br>' + esc(h.addr) + (h.planned ? '<br>' + esc(h.planned) : '')).addTo(layer);
     if (fit) {
       if (isFinite(r)) map.fitBounds(L.latLng(h.lat, h.lon).toBounds(r * 2), { padding: [20, 20] });
       else map.fitBounds([[33.1, 124.6], [38.6, 130.9]], { padding: [10, 10] });
@@ -515,7 +517,7 @@
       return;
     }
     var ms = td.months, vs = td.vals, n = ms.length, last = vs[n - 1];
-    $('trendTitle').innerHTML = esc(sido) + ' 전체 인구 추이<small>월말 주민등록 인구 · ' + ymText(ms[0]) + ' ~ ' + ymText(ms[n - 1]) + ' · ' + esc(h.label) + '이 있는 시도</small>';
+    $('trendTitle').innerHTML = esc(sido) + ' 전체 인구 추이<small>월말 주민등록 인구 · ' + ymText(ms[0]) + ' ~ ' + ymText(ms[n - 1]) + ' · ' + esc(iGa(h.label)) + ' 있는 시도</small>';
     var tiles = [['최근 인구', fmt(last) + '명', ymText(ms[n - 1]) + ' 기준']];
     var yi = ms.indexOf(ymAdd(ms[n - 1], -12));
     if (yi >= 0) { var d1 = last - vs[yi]; tiles.push(['전년 같은 달 대비', signed(d1) + '명', signedPct(d1 / vs[yi] * 100) + ' · ' + ymText(ms[yi]) + ' 대비']); }
@@ -606,7 +608,7 @@
       TYPES.map(function (t) { return '<th>' + t.label + '</th>'; }).join('') + '<th>합계</th></tr></thead><tbody>';
     cfg.hospitals.forEach(function (x) {
       var c = counts(x.id, st.r), has = items(x.id).length > 0;
-      h += '<tr' + (x.id === st.h ? ' class="sel"' : '') + '><td>' + esc(x.label) + '</td>' +
+      h += '<tr' + (x.id === st.h ? ' class="sel"' : '') + '><td>' + esc(x.label) + (x.planned ? ' <small>(예정)</small>' : '') + '</td>' +
         cfg.radii.map(function (r) { return '<td>' + fmt(stats(x.id, r).t) + '</td>'; }).join('') +
         '<td>' + (isNat() ? '-' : pct(stats(x.id, st.r).oldPct)) + '</td>' +
         TYPES.map(function (t) { return '<td>' + (has ? fmt(c[t.key]) : '-') + '</td>'; }).join('') +
@@ -627,6 +629,7 @@
   }
   function renderWarn() {
     var msg = [], hs = (D.status || {}).hospitals || {}, cl = clusterOf(st.h), hk = cl ? cl.id : st.h;
+    var hp = hosp(st.h), plan = hp && hp.planned ? '<div class="note"><b>개원 예정</b> ' + esc(hp.label) + ' · ' + esc(hp.planned) + ' · ' + esc(hp.addr) + ' 기준 위치</div>' : '';
     if (!items(st.h).length) msg.push('이 병원의 주변 의료기관 자료가 아직 없습니다. 자동 갱신이 끝나면 표시됩니다.');
     else if (hs[hk] && hs[hk].ok === false) msg.push('최근 병원 자료 갱신이 실패해 ' + esc(fetchedOf(st.h)) + ' 자료를 보여 줍니다.');
     if (hs[hk] && hs[hk].warn) msg.push('병원 자료 확인 필요: ' + esc(hs[hk].warn));
@@ -634,7 +637,7 @@
     var s = stats(st.h, st.r);
     if (!isNat() && !((D.fractions[st.h] || {})[String(st.r)])) msg.push('이 반경의 인구 계산 자료가 아직 없습니다. 자동 갱신의 경계 단계가 끝나면 표시됩니다.');
     if (s.miss.length) msg.push('인구 자료가 없는 행정동 ' + s.miss.length + '곳은 반경 인구에서 빠졌습니다.');
-    $('dataWarn').innerHTML = msg.length ? '<div class="warn">' + msg.join('<br>') + '</div>' : '';
+    $('dataWarn').innerHTML = plan + (msg.length ? '<div class="warn">' + msg.join('<br>') + '</div>' : '');
   }
   function renderFooter() {
     var hf = (INST && INST.version === 3) ? ['전국 ' + fmt(allItems().length) + '곳, ' + esc(INST.fetched_min) + ' ~ ' + esc(INST.fetched_max)]
