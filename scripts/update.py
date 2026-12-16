@@ -664,6 +664,7 @@ def classify(cl, name):
 
 NEAR_MAX_AGE_H = 20        # 병원 4곳 반경(최대 반경) 안에 기관이 있는 시도: 매일 갱신
 FAR_MAX_AGE_H = 24 * 7 - 4  # 그 밖의 시도: 약 일주일마다 갱신
+DROP_RATIO = 0.5            # 직전 자료의 절반 미만으로 줄면 실패로 보고 이전 자료 유지
 
 
 def to_item(r, cl):
@@ -716,6 +717,11 @@ def hospitals_step(cfg, status):
             failed.append("전국 clCd=%s: %s" % (cl, err))
             log("[병원] 실패, 이전 자료 유지: " + err)
             continue
+        prev_total = sum(len(parts[k]["items"]) for k in keys)
+        if (prev_total > 0 and not rows) or (prev_total >= 20 and len(rows) < prev_total * DROP_RATIO):
+            failed.append("전국 clCd=%s: 건수 급감 %d → %d, 이전 자료 유지" % (cl, prev_total, len(rows)))
+            log("[병원] 건수 급감, 이전 자료 유지: %d → %d" % (prev_total, len(rows)))
+            continue
         groups = {}
         for r in rows:
             it = to_item(r, cl)
@@ -750,7 +756,14 @@ def hospitals_step(cfg, status):
                 failed.append("%s: %s" % (label, err))
                 log("[병원] 실패, 이전 자료 유지: " + err)
                 continue
-            parts[k] = {"fetched": now_kst(), "items": [it for it in (to_item(r, cl) for r in rows) if it]}
+            new_items = [it for it in (to_item(r, cl) for r in rows) if it]
+            prev_n = len(parts[k]["items"]) if k in parts else 0
+            if (prev_n > 0 and not new_items) or (prev_n >= 20 and len(new_items) < prev_n * DROP_RATIO):
+                # 심평원 서버 과부하 때 '정상 코드 + 0건'이 오는 경우가 있어, 급감한 결과는 저장하지 않음
+                failed.append("%s: 건수 급감 %d → %d, 이전 자료 유지" % (label, prev_n, len(new_items)))
+                log("[병원] 건수 급감, 이전 자료 유지: %d → %d" % (prev_n, len(new_items)))
+                continue
+            parts[k] = {"fetched": now_kst(), "items": new_items}
             save("hospitals.json", data)
     save("hospitals.json", data)
     count = sum(len(p["items"]) for p in parts.values())
