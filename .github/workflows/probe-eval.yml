@@ -15,4 +15,4 @@ jobs:
       - run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add data/probe_eval.txt && git commit -m "probe eval" && git pull --rebase origin main && git push
+          git add data/probe_eval.json.gz && git commit -m "probe eval" && git pull --rebase origin main && git push
