@@ -20,6 +20,7 @@ import xml.etree.ElementTree as ET
 KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
 HIRA_URL = os.environ.get("HIRA_URL", "https://apis.data.go.kr/B551182/hospInfoServicev2/getHospBasisList")
 POP_URL = os.environ.get("POP_URL", "https://apis.data.go.kr/1741000/admmSexdAgePpltn/selectAdmmSexdAgePpltn")
+EVAL_URL = os.environ.get("EVAL_URL", "https://apis.data.go.kr/B551182/hospAsmInfoService1/getHospAsmInfo1")
 STDG_URL = os.environ.get("STDG_URL", "https://apis.data.go.kr/1741000/stdgSexdAgePpltn/selectStdgSexdAgePpltn")
 TREND_START = "202210"  # 법정동별 인구 API 조회 가능 시작월 (공공데이터포털 안내 기준)
 VUSKI_URL = os.environ.get("VUSKI_URL", "https://github.com/vuski/admdongkor.git")
@@ -773,6 +774,49 @@ def hospitals_step(cfg, status):
     return True
 
 
+# ---------------------------------------------------------------- 3-2) 병원평가 등급
+
+# 화면 열 순서: 수술예방항생제, 마취, 급성기뇌졸중, 폐렴, 중환자실, 혈액투석, 만성폐쇄성폐질환
+# (2026-12-16 내장 자료 237곳과 대조해 확인한 항목 번호)
+EVAL_FIELDS = [("abx", "asmGrd05"), ("anes", "asmGrd21"), ("stroke", "asmGrd01"), ("pneumo", "asmGrd18"),
+               ("icu", "asmGrd19"), ("hemo", "asmGrd03"), ("copd", "asmGrd17")]
+EVAL_CL = ("01", "11", "21")  # 상급종합, 종합병원, 병원
+
+
+def eval_step(cfg, status):
+    """심평원 병원평가정보서비스 전체 목록을 받아 병원급 이상 평가등급만 data/eval.json에 저장"""
+    old = load("eval.json", {})
+    rows, page, total = [], 1, None
+    while True:
+        st, tx = get_retry(EVAL_URL, {"numOfRows": 1000, "pageNo": page}, "병원평가 p%d" % page, tries=6)
+        code, tot, its = hira_items(tx)
+        if code not in ("00", "0"):
+            raise RuntimeError("병원평가 p%d 실패: status=%s code=%s %s" % (page, st, code, clean(tx)[:150]))
+        if total is None:
+            total = tot
+        rows += its
+        log("  [병원평가] page %d: 이번 %d건, 누적 %d / 총 %s" % (page, len(its), len(rows), total))
+        if not its or (total is not None and len(rows) >= total):
+            break
+        page += 1
+    if not total or len(rows) < total:
+        raise RuntimeError("병원평가 건수 부족 %d / %s, 이전 자료 유지" % (len(rows), total))
+    items = []
+    for r in rows:
+        if r.get("clCd") not in EVAL_CL:
+            continue
+        g = [(r.get(f) or "").strip() for _, f in EVAL_FIELDS]
+        if any(g):
+            items.append([r.get("yadmNm", ""), r.get("addr", ""), r.get("clCd", ""), g])
+    prev = len(old.get("items", []))
+    if prev >= 20 and len(items) < prev * DROP_RATIO:
+        raise RuntimeError("병원평가 건수 급감 %d → %d, 이전 자료 유지" % (prev, len(items)))
+    save("eval.json", {"updated": now_kst(), "source": "건강보험심사평가원 병원평가정보서비스(공공데이터포털)",
+                       "fields": [k for k, _ in EVAL_FIELDS], "total": total, "items": items})
+    status["eval"] = {"updated": now_kst(), "count": len(items), "total": total, "ok": True}
+    log("[병원평가] 병원급 이상 %d곳 저장 (전체 %d곳 중)" % (len(items), total))
+
+
 # ---------------------------------------------------------------- 4) 화면용 파일
 
 def build_step(cfg, status):
@@ -822,9 +866,9 @@ def build_step(cfg, status):
 # ---------------------------------------------------------------- 실행
 
 def main():
-    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "population", "trend", "hospitals", "build"]
+    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "population", "trend", "hospitals", "eval", "build"]
     if "all" in steps:
-        steps = ["boundary", "population", "trend", "hospitals", "build"]
+        steps = ["boundary", "population", "trend", "hospitals", "eval", "build"]
     force = "--force" in sys.argv
     with open(path("config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
@@ -850,6 +894,10 @@ def main():
                 if not KEY and "HIRA_URL" not in os.environ:
                     raise RuntimeError("DATA_GO_KR_KEY 없음")
                 hospitals_step(cfg, status)
+            elif step == "eval":
+                if not KEY and "EVAL_URL" not in os.environ:
+                    raise RuntimeError("DATA_GO_KR_KEY 없음")
+                eval_step(cfg, status)
             elif step == "build":
                 pass
         except Exception as e:

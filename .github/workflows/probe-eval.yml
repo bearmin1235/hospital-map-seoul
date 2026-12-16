@@ -1,18 +1,19 @@
-name: probe-eval
+name: eval-first-run
 on:
   push:
-    paths: [".github/workflows/probe-eval.yml", "scripts/probe_eval.py"]
+    paths: [".github/workflows/probe-eval.yml"]
 permissions:
   contents: write
 jobs:
-  probe:
+  run:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 -u scripts/probe_eval.py
-      - run: |
+        run: python3 -u scripts/update.py eval
+      - if: always()
+        run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add data/probe_eval.json.gz && git commit -m "probe eval" && git pull --rebase origin main && git push
+          git add data && git commit -m "병원평가 첫 수집" && git pull --rebase -X theirs origin main && git push
