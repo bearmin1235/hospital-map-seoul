@@ -1,0 +1,18 @@
+name: probe-eval
+on:
+  push:
+    paths: [".github/workflows/probe-eval.yml", "scripts/probe_eval.py"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 -u scripts/probe_eval.py
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add data/probe_eval.txt && git commit -m "probe eval" && git pull --rebase origin main && git push
