@@ -1,8 +1,8 @@
-# hospital-map-seoul
+# hospital_info
 
 병원 주변 지도 (서울 버전, 부산 병원 포함 4곳 비교)
 
-화면 주소: https://bearmin1235.github.io/hospital-map-seoul/
+화면 주소: https://bearmin1235.github.io/hospital_info/
 
 ## 자동 갱신
 - 매일 새벽 3시 17분(한국 시각)에 Actions의 update-data가 자동 실행됨
