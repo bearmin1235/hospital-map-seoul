@@ -8,7 +8,6 @@
 
 | 화면 | 주소 |
 | --- | --- |
-| 병원 전국 지도 | https://bearmin1235.github.io/hospital_info/ |
 | 보건의료 통합 대시보드 | https://bearmin1235.github.io/hospital_info/dashboard.html |
 
 대시보드 주소 끝에 `#번호`를 붙이면 해당 탭이 바로 열림 (예: `dashboard.html#5`). 번호 없이 열면 1번 '제작중' 표지가 먼저 열림.
