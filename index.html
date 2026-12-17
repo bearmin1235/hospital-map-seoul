@@ -6,26 +6,26 @@
 <title>병원 전국 지도</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-  :root { --ink:#1d2b28; --muted:#66756f; --line:#dfe7e3; --bg:#f2f6f4; --brand:#123f3a; --accent:#0b7a5c; --card:#fff; }
+  :root { --ink:#1B2A41; --muted:#5B6B82; --line:#DCE3EE; --bg:#F4F6F9; --brand:#14284B; --accent:#1F5FAF; --card:#fff; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
   header { background:var(--brand); color:#fff; padding:28px 0 30px; }
   .wrap { max-width:1240px; margin:0 auto; padding:0 20px; }
-  header .eyebrow { font-size:11px; letter-spacing:.12em; font-weight:700; opacity:.75; }
+  header .eyebrow { font-size:11px; letter-spacing:.12em; font-weight:700; color:#F2C14E; }
   header h1 { margin:6px 0 4px; font-size:28px; }
-  header p { margin:0; font-size:13px; opacity:.85; font-weight:600; }
+  header p { margin:0; font-size:13px; color:#DCE6F5; font-weight:600; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:16px 0; }
   .note { font-size:12px; color:var(--muted); margin-bottom:10px; }
   .note b { color:var(--ink); }
   .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0; }
   .row .lbl { width:42px; font-weight:700; font-size:13px; }
-  .pill { border:1px solid #c9d6d1; background:#fff; border-radius:999px; padding:7px 14px; font-size:13px; cursor:pointer; color:var(--ink); }
+  .pill { border:1px solid #C9D8EE; background:#fff; border-radius:999px; padding:7px 14px; font-size:13px; cursor:pointer; color:var(--ink); }
   .pill.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
   .chk { display:inline-flex; align-items:center; gap:5px; margin-right:10px; font-size:13px; cursor:pointer; }
   .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
   .spacer { flex:1; }
-  select { padding:6px 8px; border:1px solid #c9d6d1; border-radius:6px; font-size:13px; }
-  #map { height:560px; border-radius:10px; border:1px solid var(--line); margin-top:8px; background:#e8eeeb; }
+  select { padding:6px 8px; border:1px solid #C9D8EE; border-radius:6px; font-size:13px; }
+  #map { height:560px; border-radius:10px; border:1px solid var(--line); margin-top:8px; background:#E8EEF5; }
   #map .nomap { padding:40px; color:var(--muted); text-align:center; }
   .legend { font-size:12px; color:var(--muted); margin-top:6px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   .legend .sw { width:16px; height:10px; display:inline-block; border:1px solid #bbb; vertical-align:middle; margin-right:3px; }
@@ -36,11 +36,11 @@
   h2 small { font-weight:400; color:var(--muted); font-size:12px; margin-left:6px; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th, td { padding:7px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
-  th { background:#f6f9f8; font-weight:700; color:#35443f; }
+  th { background:#F5F7FA; font-weight:700; color:#2C3E57; }
   th:first-child, td:first-child { text-align:left; }
   td.l, th.l { text-align:left; white-space:normal; }
-  tr.sel td { background:#eaf6f1; font-weight:700; }
-  tr.tot td { font-weight:700; background:#fafcfb; }
+  tr.sel td { background:#EAF1FB; font-weight:700; }
+  tr.tot td { font-weight:700; background:#F8FAFC; }
   .scroll { max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
   .scroll thead th { position:sticky; top:0; }
   .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
@@ -52,7 +52,7 @@
   .hn { color:var(--ink); cursor:pointer; }
   a.hn { color:#0b6b8a; text-decoration:none; font-weight:600; }
   a.hn:hover, span.hn:hover { text-decoration:underline; }
-  a.hn .ext { font-size:11px; margin-left:3px; color:#7a8a85; }
+  a.hn .ext { font-size:11px; margin-left:3px; color:#7A879A; }
   .trend-wrap { position:relative; margin-top:12px; }
   #trendSvg { display:block; width:100%; height:auto; touch-action:pan-y; }
   #trendSvg:focus { outline:2px solid #257de0; outline-offset:2px; border-radius:6px; }
@@ -347,7 +347,7 @@
       var br = breaks(vals);
       var feats = codes.map(function (c) { return FEAT[c]; }).filter(Boolean);
       L.geoJSON({ type: 'FeatureCollection', features: feats }, {
-        style: function (f) { var v = dongMetric(f.properties.code); return { color: '#5b6b66', weight: 0.7, fillColor: v == null ? '#ddd' : colorOf(v, br), fillOpacity: 0.55 }; },
+        style: function (f) { var v = dongMetric(f.properties.code); return { color: '#5B6B82', weight: 0.7, fillColor: v == null ? '#ddd' : colorOf(v, br), fillOpacity: 0.55 }; },
         onEachFeature: function (f, l) {
           var c = f.properties.code, d = D.population.dongs[c], w = fr[c] || 0;
           l.bindTooltip('<div class="tt"><b>' + esc(f.properties.name) + '</b> (' + esc(f.properties.sgg) + ')<br>인구 ' + (d ? fmt(d.t) : '-') + '명 · 반경 안 ' + pct(w * 100) + '<br>' + (d ? metricLabel(dongMetric(c)) : '') + '</div>', { sticky: true });
@@ -474,9 +474,9 @@
       var y = top + k * rowH, wm = m[i] / mx * half, wf = f[i] / mx * half;
       svg += '<rect x="' + (mid - 34 - wm) + '" y="' + (y + 4) + '" width="' + wm + '" height="' + (rowH - 9) + '" fill="#6d95c9" rx="2"></rect>';
       svg += '<rect x="' + (mid + 34) + '" y="' + (y + 4) + '" width="' + wf + '" height="' + (rowH - 9) + '" fill="#e08a98" rx="2"></rect>';
-      svg += '<text x="' + mid + '" y="' + (y + 17) + '" text-anchor="middle" font-size="11" fill="#35443f">' + labels[i] + '</text>';
-      svg += '<text x="' + (mid - 38 - wm) + '" y="' + (y + 16) + '" text-anchor="end" font-size="10" fill="#66756f">' + fmt(m[i]) + '</text>';
-      svg += '<text x="' + (mid + 38 + wf) + '" y="' + (y + 16) + '" font-size="10" fill="#66756f">' + fmt(f[i]) + '</text>';
+      svg += '<text x="' + mid + '" y="' + (y + 17) + '" text-anchor="middle" font-size="11" fill="#2C3E57">' + labels[i] + '</text>';
+      svg += '<text x="' + (mid - 38 - wm) + '" y="' + (y + 16) + '" text-anchor="end" font-size="10" fill="#5B6B82">' + fmt(m[i]) + '</text>';
+      svg += '<text x="' + (mid + 38 + wf) + '" y="' + (y + 16) + '" font-size="10" fill="#5B6B82">' + fmt(f[i]) + '</text>';
     }
     $('ageChart').innerHTML = svg + '</svg>';
   }
@@ -534,8 +534,8 @@
     function Y(v) { return PT + ph - (v - y0) / (y1 - y0) * ph; }
     var svg = '<svg id="trendSvg" viewBox="0 0 ' + W + ' ' + H + '" tabindex="0" role="img" aria-label="' + esc(sido) + ' 월말 인구 추이, ' + ymText(ms[0]) + ' ' + fmt(vs[0]) + '명에서 ' + ymText(ms[n - 1]) + ' ' + fmt(last) + '명. 방향키로 달을 옮겨 볼 수 있음">';
     for (var tv = y0; tv <= y1 + 0.5; tv += step) {
-      svg += '<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + Y(tv) + '" y2="' + Y(tv) + '" stroke="#e6ebe9" stroke-width="1"></line>';
-      svg += '<text x="' + (PL - 8) + '" y="' + (Y(tv) + 4) + '" text-anchor="end" font-size="11" fill="#66756f">' + man(tv) + '</text>';
+      svg += '<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + Y(tv) + '" y2="' + Y(tv) + '" stroke="#E3E9F1" stroke-width="1"></line>';
+      svg += '<text x="' + (PL - 8) + '" y="' + (Y(tv) + 4) + '" text-anchor="end" font-size="11" fill="#5B6B82">' + man(tv) + '</text>';
     }
     var lastX = -999, firstJan = -1;
     for (var q = 0; q < n; q++) if (ms[q].slice(4) === '01') { firstJan = q; break; }
@@ -544,16 +544,16 @@
       var room = X(i) - lastX >= 48 && (i !== 0 || jan || firstJan < 0 || X(firstJan) - X(0) >= 48);
       if ((i === 0 || jan) && room) {
         var lab = i === 0 ? ms[i].slice(0, 4) + '.' + (+ms[i].slice(4)) : ms[i].slice(0, 4);
-        svg += '<line x1="' + X(i) + '" x2="' + X(i) + '" y1="' + (PT + ph) + '" y2="' + (PT + ph + 4) + '" stroke="#c9d3cf" stroke-width="1"></line>';
-        svg += '<text x="' + X(i) + '" y="' + (PT + ph + 18) + '" text-anchor="middle" font-size="11" fill="#66756f">' + lab + '</text>';
+        svg += '<line x1="' + X(i) + '" x2="' + X(i) + '" y1="' + (PT + ph) + '" y2="' + (PT + ph + 4) + '" stroke="#C9D8EE" stroke-width="1"></line>';
+        svg += '<text x="' + X(i) + '" y="' + (PT + ph + 18) + '" text-anchor="middle" font-size="11" fill="#5B6B82">' + lab + '</text>';
         lastX = X(i);
       }
     }
-    svg += '<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + (PT + ph) + '" y2="' + (PT + ph) + '" stroke="#c9d3cf" stroke-width="1"></line>';
-    svg += '<line id="trendCross" x1="0" x2="0" y1="' + PT + '" y2="' + (PT + ph) + '" stroke="#9aa8a3" stroke-width="1" visibility="hidden"></line>';
+    svg += '<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + (PT + ph) + '" y2="' + (PT + ph) + '" stroke="#C9D8EE" stroke-width="1"></line>';
+    svg += '<line id="trendCross" x1="0" x2="0" y1="' + PT + '" y2="' + (PT + ph) + '" stroke="#9AA6B8" stroke-width="1" visibility="hidden"></line>';
     svg += '<path d="' + vs.map(function (v, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }).join('') + '" fill="none" stroke="' + SERIES + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>';
     svg += '<circle cx="' + X(n - 1) + '" cy="' + Y(last) + '" r="4" fill="' + SERIES + '" stroke="#fff" stroke-width="2"></circle>';
-    svg += '<text x="' + (X(n - 1) - 6) + '" y="' + (Y(last) - 10) + '" text-anchor="end" font-size="12" font-weight="700" fill="#1d2b28">' + fmt(last) + '명</text>';
+    svg += '<text x="' + (X(n - 1) - 6) + '" y="' + (Y(last) - 10) + '" text-anchor="end" font-size="12" font-weight="700" fill="#1B2A41">' + fmt(last) + '명</text>';
     svg += '<circle id="trendHover" cx="0" cy="0" r="5" fill="' + SERIES + '" stroke="#fff" stroke-width="2" visibility="hidden"></circle>';
     svg += '<rect x="' + PL + '" y="' + PT + '" width="' + pw + '" height="' + ph + '" fill="transparent"></rect></svg>';
     var rows = '';
