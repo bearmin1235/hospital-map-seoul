@@ -663,6 +663,46 @@ def classify(cl, name):
     return t
 
 
+# ---------------------------------------------------------------- 변동 기록(개원·폐원, 평가등급)
+
+CHANGES_KEEP = 3000  # 최근 기록만 보관
+
+
+def add_changes(kind, rows):
+    """data/changes.json 에 오늘 날짜로 변동 기록 추가(같은 날 같은 내용은 한 번만)"""
+    if not rows:
+        return 0
+    ch = load("changes.json", {"updated": None, "hospital": [], "eval": []})
+    lst = ch.setdefault(kind, [])
+    seen = set(json.dumps(x, ensure_ascii=False, sort_keys=True) for x in lst)
+    day = now_kst()[:10]
+    n = 0
+    for r in rows:
+        r = dict(r, d=day)
+        k = json.dumps(r, ensure_ascii=False, sort_keys=True)
+        if k not in seen:
+            lst.append(r); seen.add(k); n += 1
+    ch[kind] = lst[-CHANGES_KEEP:]
+    ch["updated"] = now_kst()
+    save("changes.json", ch)
+    return n
+
+
+def diff_hospitals(old_items, new_items, sido_name):
+    """같은 묶음(시도·종별)의 전날 목록과 비교해 새로 생긴 기관, 목록에서 빠진 기관을 돌려줌"""
+    key = lambda it: (it[0], it[4])
+    o = {key(it): it for it in old_items}
+    n = {key(it): it for it in new_items}
+    out = []
+    for k in n.keys() - o.keys():
+        it = n[k]
+        out.append({"ev": "신규", "n": it[0], "t": it[1], "a": it[4], "s": sido_name, "e": it[8] if len(it) > 8 else ""})
+    for k in o.keys() - n.keys():
+        it = o[k]
+        out.append({"ev": "제외", "n": it[0], "t": it[1], "a": it[4], "s": sido_name, "e": it[8] if len(it) > 8 else ""})
+    return out
+
+
 NEAR_MAX_AGE_H = 20        # 병원 4곳 반경(최대 반경) 안에 기관이 있는 시도: 매일 갱신
 FAR_MAX_AGE_H = 24 * 7 - 4  # 그 밖의 시도: 약 일주일마다 갱신
 DROP_RATIO = 0.5            # 직전 자료의 절반 미만으로 줄면 실패로 보고 이전 자료 유지
@@ -678,7 +718,7 @@ def to_item(r, cl):
     if not t:
         return None
     return [name, t, cl, r.get("sidoCd", ""), r.get("addr", ""), round(lon, 6), round(lat, 6),
-            norm_url(r.get("hospUrl", ""))]
+            norm_url(r.get("hospUrl", "")), (r.get("estbDd") or "")[:8], int(r.get("drTotCnt") or 0)]
 
 
 def age_hours(part):
@@ -764,6 +804,14 @@ def hospitals_step(cfg, status):
                 failed.append("%s: 건수 급감 %d → %d, 이전 자료 유지" % (label, prev_n, len(new_items)))
                 log("[병원] 건수 급감, 이전 자료 유지: %d → %d" % (prev_n, len(new_items)))
                 continue
+            if k in parts and parts[k]["items"]:
+                ch = diff_hospitals(parts[k]["items"], new_items, names.get(sido, sido))
+                if len(ch) <= max(30, len(new_items) // 10):  # 한 번에 너무 많이 바뀌면 기록하지 않음(자료 이상 의심)
+                    n_ch = add_changes("hospital", ch)
+                    if n_ch:
+                        log("[병원] %s 변동 %d건 기록" % (label, n_ch))
+                else:
+                    log("[병원] %s 변동 %d건은 비정상으로 보고 기록 생략" % (label, len(ch)))
             parts[k] = {"fetched": now_kst(), "items": new_items}
             save("hospitals.json", data)
     save("hospitals.json", data)
@@ -811,6 +859,19 @@ def eval_step(cfg, status):
     prev = len(old.get("items", []))
     if prev >= 20 and len(items) < prev * DROP_RATIO:
         raise RuntimeError("병원평가 건수 급감 %d → %d, 이전 자료 유지" % (prev, len(items)))
+    if old.get("items"):
+        names_ = [k for k, _ in EVAL_FIELDS]
+        prev_map = {(i[0], i[1]): i[3] for i in old["items"]}
+        ev_ch = []
+        for i in items:
+            pg = prev_map.get((i[0], i[1]))
+            if pg is None:
+                continue
+            for f, a, b in zip(names_, pg, i[3]):
+                if a != b:
+                    ev_ch.append({"n": i[0], "a": i[1], "f": f, "from": a, "to": b})
+        if len(ev_ch) <= 2000:
+            log("[병원평가] 등급 변동 %d건 기록" % add_changes("eval", ev_ch))
     save("eval.json", {"updated": now_kst(), "source": "건강보험심사평가원 병원평가정보서비스(공공데이터포털)",
                        "fields": [k for k, _ in EVAL_FIELDS], "total": total, "items": items})
     status["eval"] = {"updated": now_kst(), "count": len(items), "total": total, "ok": True}
@@ -818,6 +879,40 @@ def eval_step(cfg, status):
 
 
 # ---------------------------------------------------------------- 4) 화면용 파일
+
+
+COMPARE_RADIUS_M = 5000                      # 경쟁병원 비교 반경
+COMPARE_TYPES = ("univ", "general", "hospital")  # 대학병원·종합병원·병원(의원·요양병원 제외)
+
+
+def eval_addr_key(a):
+    a = str(a or "").split(",")[0]
+    a = re.sub(r"\(.*$", "", a)
+    a = re.sub(r"([0-9]+)-(0|\1)(?![0-9])", r"\1", a)
+    return re.sub(r"\s", "", a)
+
+
+def build_compare(cfg, hosp):
+    """부민병원별 반경 5km 안 병원급 이상 기관 비교표(data/compare.json)"""
+    ev = load("eval.json", {})
+    fields = ev.get("fields", [])
+    by_addr = {eval_addr_key(i[1]): i[3] for i in ev.get("items", [])}
+    out = {"updated": now_kst(), "radius_m": COMPARE_RADIUS_M, "eval_fields": fields,
+           "eval_updated": ev.get("updated"), "hospitals": []}
+    allit = [it for p in hosp.get("parts", {}).values() for it in p["items"] if it[1] in COMPARE_TYPES]
+    for h in cfg["hospitals"]:
+        rows = []
+        for it in allit:
+            d = haversine(h["lon"], h["lat"], it[5], it[6])
+            if d <= COMPARE_RADIUS_M:
+                g = by_addr.get(eval_addr_key(it[4]))
+                rows.append([it[0], it[1], round(d / 1000, 2), it[8] if len(it) > 8 else "",
+                             it[9] if len(it) > 9 else None, g, it[4]])
+        rows.sort(key=lambda r: r[2])
+        out["hospitals"].append({"id": h["id"], "label": h["label"], "name": h.get("hira_name", ""), "rows": rows})
+    save("compare.json", out)
+    log("[비교] 부민병원 %d곳 반경 %dkm 비교표 생성" % (len(out["hospitals"]), COMPARE_RADIUS_M // 1000))
+
 
 def build_step(cfg, status):
     boundary = load("boundary.json", {"features": []})
@@ -861,6 +956,10 @@ def build_step(cfg, status):
         json.dump(inst, f, ensure_ascii=False, separators=(",", ":"))
         f.write(";\n")
     log("[화면] site-data.js, boundary.js, inst.js 생성")
+    try:
+        build_compare(cfg, hosp)
+    except Exception as e:
+        log("[비교] 생성 실패: %r" % e)
 
 
 # ---------------------------------------------------------------- 실행
