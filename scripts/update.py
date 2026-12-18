@@ -1003,8 +1003,12 @@ def links_step(cfg, status):
         e.pop("fix", None)
         sp = urllib.parse.urlsplit(url)
         if st in (404, 410) and sp.path not in ("", "/"):
+            slash = url.split("?")[0].split("#")[0]
+            slash = slash + "/" if not slash.endswith("/") else ""
             root = "%s://%s/" % (sp.scheme, sp.netloc)
-            if 200 <= check_url(root)[0] < 400:
+            if slash and 200 <= check_url(slash)[0] < 400:      # '/seoul' → '/seoul/' 먼저 시도
+                e["fix"] = slash
+            elif 200 <= check_url(root)[0] < 400:
                 e["fix"] = root
         out[url] = e
         if 200 <= st < 400: c["ok"] += 1
