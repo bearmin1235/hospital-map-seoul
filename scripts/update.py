@@ -1020,6 +1020,77 @@ def links_step(cfg, status):
     log("[홈페이지 점검] %d개: 정상 %d, 첫 화면으로 교체 %d, 도메인 없음 %d, 기타(차단·시간초과 등) %d" % (len(urls), c["ok"], c["fixed"], c["dns"], c["other"]))
 
 
+# ---------------------------------------------------------------- 국가건강검진기관(2026-12-18)
+HMC_URL = os.environ.get("HMC_URL", "https://apis.data.go.kr/B550928/HmcSearchService/getRegnHmcList")
+HMC_KINDS = ["상급종합병원", "종합병원", "병원", "의원", "치과병원", "치과의원", "보건기관", "한방병원", "한의원", "요양병원", "기타"]
+
+
+def split_addr(a):
+    """주소 → (시도, 시군구, 읍·면·동). 동은 괄호 안 첫 동 이름, 없으면 주소 속 읍·면"""
+    a = re.sub(r"\s+", " ", str(a or "")).strip()
+    toks = a.split(" ")
+    sido = toks[0] if toks else ""
+    sgg = toks[1] if len(toks) > 1 else ""
+    if len(toks) > 2 and re.search(r"[시군]$", sgg) and re.search(r"구$", toks[2]):
+        sgg = sgg + " " + toks[2]
+    dong = ""
+    m = re.search(r"\(([^)]*)\)\s*$", a)
+    if m:
+        for part in m.group(1).split(","):
+            part = part.strip()
+            if re.search(r"(동|가|리)$", part) and len(part) <= 10:
+                dong = re.sub(r"\d+가$", "", part) if re.search(r"동\d+가$", part) else part
+                break
+    if not dong:
+        m = re.search(r"\s(\S+[읍면])\s", " " + a + " ")
+        if m:
+            dong = m.group(1)
+    return sido, sgg, dong
+
+
+def checkup_step(cfg, status):
+    old = load("checkup.json", {})
+    rows, page, total = [], 1, None
+    while True:
+        st, tx = get_retry(HMC_URL, {"pageNo": page, "numOfRows": 1000}, "검진기관 p%d" % page, tries=6)
+        code, tot, its = hira_items(tx)
+        if code not in ("00", "0"):
+            raise RuntimeError("검진기관 p%d 실패: status=%s code=%s %s" % (page, st, code, clean(tx)[:150]))
+        if total is None:
+            total = tot
+        rows += its
+        if not its or (total is not None and len(rows) >= total):
+            break
+        page += 1
+    if not total or len(rows) < total:
+        raise RuntimeError("검진기관 건수 부족 %d / %s, 이전 자료 유지" % (len(rows), total))
+    prev = len(old.get("items", []))
+    if prev >= 20 and len(rows) < prev * DROP_RATIO:
+        raise RuntimeError("검진기관 건수 급감 %d → %d, 이전 자료 유지" % (prev, len(rows)))
+    items, seen = [], set()
+    for r in rows:
+        no = (r.get("hmcNo") or "").strip()
+        if not no or no in seen:
+            continue
+        seen.add(no)
+        kind = (r.get("ykindnm") or "기타").strip()
+        if kind not in HMC_KINDS:
+            HMC_KINDS.append(kind)
+        sido, sgg, dong = split_addr(r.get("locAddr"))
+        try:
+            lon, lat = round(float(r.get("cxVl")), 6), round(float(r.get("cyVl")), 6)
+        except (TypeError, ValueError):
+            lon = lat = None
+        tel = (r.get("hmcTelNo") or "").strip()
+        items.append([no, (r.get("hmcNm") or "").strip(), HMC_KINDS.index(kind), sido, sgg, dong,
+                      re.sub(r"\s+", " ", (r.get("locAddr") or "")).strip(), tel, lon, lat])
+    save("checkup.json", {"updated": now_kst(), "source": "국민건강보험공단 검진기관 찾기 조회(공공데이터포털, 출처표시)",
+                          "kinds": HMC_KINDS, "fields": ["no", "name", "kind", "sido", "sgg", "dong", "addr", "tel", "lon", "lat"],
+                          "total": total, "items": items})
+    status["checkup"] = {"updated": now_kst(), "count": len(items), "ok": True}
+    log("[검진기관] %d곳 저장" % len(items))
+
+
 HOMEPAGE_CL = ("01", "11", "21", "28", "29")   # 홈페이지 연결 대상: 상급종합·종합병원·병원·요양병원·정신병원
 
 
@@ -1121,9 +1192,9 @@ def build_step(cfg, status):
 # ---------------------------------------------------------------- 실행
 
 def main():
-    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "eval", "population", "trend", "hospitals", "links", "build"]
+    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "eval", "checkup", "population", "trend", "hospitals", "links", "build"]
     if "all" in steps:
-        steps = ["boundary", "eval", "population", "trend", "hospitals", "links", "build"]
+        steps = ["boundary", "eval", "checkup", "population", "trend", "hospitals", "links", "build"]
     force = "--force" in sys.argv
     with open(path("config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
@@ -1156,6 +1227,8 @@ def main():
                 if not KEY and "HIRA_URL" not in os.environ:
                     raise RuntimeError("DATA_GO_KR_KEY 없음")
                 hospitals_step(cfg, status)
+            elif step == "checkup":
+                checkup_step(cfg, status)
             elif step == "links":
                 links_step(cfg, status)
             elif step == "eval":
