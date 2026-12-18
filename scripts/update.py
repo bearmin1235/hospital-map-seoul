@@ -113,7 +113,8 @@ def get_retry(url, params, what, tries=5):
         if st == 200 and "ResourceLimitException" not in tx and "<resultCode>99<" not in tx:
             return st, tx
         log("  재시도 필요: %s status=%s (%d초) %s" % (what, st, sec, clean(tx)[:120].replace("\n", " ")))
-        time.sleep(5 + 5 * i)
+        busy = "ResourceLimit" in tx or "<resultCode>99<" in tx   # 심평원 서버 혼잡: 더 오래 쉬었다가 다시
+        time.sleep((20 + 20 * i) if busy else (5 + 5 * i))
     return st, tx
 
 
@@ -854,7 +855,7 @@ def eval_step(cfg, status):
     old = load("eval.json", {})
     rows, page, total = [], 1, None
     while True:
-        st, tx = get_retry(EVAL_URL, {"numOfRows": 1000, "pageNo": page}, "병원평가 p%d" % page, tries=6)
+        st, tx = get_retry(EVAL_URL, {"numOfRows": 1000, "pageNo": page}, "병원평가 p%d" % page, tries=9)
         code, tot, its = hira_items(tx)
         if code not in ("00", "0"):
             raise RuntimeError("병원평가 p%d 실패: status=%s code=%s %s" % (page, st, code, clean(tx)[:150]))
@@ -932,11 +933,36 @@ def build_compare(cfg, hosp):
     log("[비교] 부민병원 %d곳 반경 %dkm 비교표 생성" % (len(out["hospitals"]), COMPARE_RADIUS_M // 1000))
 
 
+HOMEPAGE_CL = ("01", "11", "21", "28", "29")   # 홈페이지 연결 대상: 상급종합·종합병원·병원·요양병원·정신병원
+
+
+def build_homepages(hosp):
+    """대시보드 탭의 기관명 → 심평원 등록 홈페이지(data/homepages.json). 같은 이름은 시군구로 구분"""
+    out = {}
+    for p in (hosp.get("parts") or {}).values():
+        for it in p.get("items", []):
+            if it[2] not in HOMEPAGE_CL:
+                continue
+            toks = str(it[4]).split()
+            row = [it[7], toks[1] if len(toks) > 1 else "", toks[2] if len(toks) > 2 else ""]
+            # '의료법인 ○○재단 부민병원'처럼 법인명이 붙은 이름은 법인명을 뺀 이름으로도 찾게 함
+            short = re.sub(r"^\(?(의료법인|재단법인|사회복지법인|학교법인|사단법인|의료재단|재단)\)?\s*\S*\s+", "", it[0].strip())
+            for k in {re.sub(r"\s", "", it[0]), re.sub(r"\s", "", short)}:
+                if k and row not in out.setdefault(k, []):
+                    out[k].append(row)
+    # 홈페이지가 하나도 없는 이름은 빼고, 같은 이름의 홈페이지 없는 기관은 남겨 잘못 연결되지 않게 함
+    out = {k: v for k, v in out.items() if any(r[0] for r in v)}
+    save("homepages.json", {"updated": now_kst(), "source": "건강보험심사평가원 병원정보서비스 홈페이지 주소", "items": out})
+    return len(out)
+
+
 def build_step(cfg, status):
     boundary = load("boundary.json", {"features": []})
     fr = load("fractions.json", {})
     pop = load("population.json", {"statsYm": None, "dongs": {}})
     hosp = load("hospitals.json", {})
+    if hosp.get("parts"):
+        log("[홈페이지] 기관 %d곳 주소 저장" % build_homepages(hosp))
     trend = load("trend.json", {})
     dongs, notes = merge_orphans(pop.get("dongs", {}), boundary, fr.get("all_codes"))
     inst = {"clusters": {}}
