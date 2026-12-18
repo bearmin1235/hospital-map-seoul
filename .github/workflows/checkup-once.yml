@@ -14,4 +14,4 @@ jobs:
       - run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add data/checkup.json && git commit -m "검진기관 자료 1회 수집" && git pull --rebase -X theirs origin main && git push
+          git add data/checkup.json && git commit -m "검진기관 자료 1회 수집" && git checkout -- . && git pull --rebase -X theirs origin main && git push
