@@ -901,7 +901,7 @@ def eval_step(cfg, status):
             log("[병원평가] 등급 변동 %d건 기록" % add_changes("eval", ev_ch))
     save("eval.json", {"updated": now_kst(), "source": "건강보험심사평가원 병원평가정보서비스(공공데이터포털)",
                        "fields": [k for k, _ in EVAL_FIELDS], "total": total, "items": items})
-    status["eval"] = {"updated": now_kst(), "count": len(items), "total": total, "ok": True}
+    status["eval"] = {"updated": now_kst(), "count": len(items), "total": total, "fields": len(EVAL_FIELDS), "ok": True}
     log("[병원평가] 병원급 이상 %d곳 저장 (전체 %d곳 중)" % (len(items), total))
 
 
@@ -1052,7 +1052,8 @@ def main():
     if os.environ.get("CATCHUP") == "1":
         today = now_kst()[:10]
         done = [s_ for s_ in steps if s_ not in ("boundary", "build") and str((status.get(s_) or {}).get("updated", ""))[:10] == today
-                and s_ not in (status.get("errors") or {})]
+                and s_ not in (status.get("errors") or {})
+                and not (s_ == "eval" and (status.get("eval") or {}).get("fields") != len(EVAL_FIELDS))]  # 평가 항목이 늘면 다시 수집
         steps = [s_ for s_ in steps if s_ not in done]
         log("보충 실행: 오늘 이미 갱신된 단계 건너뜀 " + (", ".join(done) or "없음"))
     for i, step in enumerate(steps):
