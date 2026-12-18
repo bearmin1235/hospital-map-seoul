@@ -846,7 +846,15 @@ def hospitals_step(cfg, status):
 # 화면 열 순서: 수술예방항생제, 마취, 급성기뇌졸중, 폐렴, 중환자실, 혈액투석, 만성폐쇄성폐질환
 # (2026-12-16 내장 자료 237곳과 대조해 확인한 항목 번호)
 EVAL_FIELDS = [("abx", "asmGrd05"), ("anes", "asmGrd21"), ("stroke", "asmGrd01"), ("pneumo", "asmGrd18"),
-               ("icu", "asmGrd19"), ("hemo", "asmGrd03"), ("copd", "asmGrd17")]
+               ("icu", "asmGrd19"), ("hemo", "asmGrd03"), ("copd", "asmGrd17"),
+               # 2026-12-18 추가(공공데이터포털 병원평가정보서비스 출력항목 설명 기준): 순서를 바꾸면 변동 비교가 어긋나므로 뒤에만 덧붙임
+               ("cabg", "asmGrd06"),     # 관상동맥우회술
+               ("colon", "asmGrd12"),    # 대장암
+               ("breast", "asmGrd14"),   # 유방암
+               ("lung", "asmGrd15"),     # 폐암
+               ("nicu", "asmGrd20"),     # 신생아중환자실
+               ("psych", "asmGrd04"),    # 의료급여정신과
+               ("lrti", "asmGrd23")]     # 급성하기도감염 항생제 처방률
 EVAL_CL = ("01", "11", "21")  # 상급종합, 종합병원, 병원
 
 
