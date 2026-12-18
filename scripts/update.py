@@ -963,18 +963,16 @@ def build_homepages(hosp):
     # 홈페이지가 하나도 없는 이름은 빼고, 같은 이름의 홈페이지 없는 기관은 남겨 잘못 연결되지 않게 함
     out = {k: v for k, v in out.items() if any(r[0] for r in v)}
     # 줄임 이름(예: '부산대')으로 적힌 표를 위해 주소(시군구|도로명+건물번호)로도 찾게 함. 같은 주소에 여러 기관이면 제외
-    by_addr, dup = {}, set()
+    # 같은 주소에 기관이 여럿이면 [기관명, 주소, 종별]을 모두 남기고 화면에서 이름·종별로 고름
+    by_addr = {}
     for p in (hosp.get("parts") or {}).values():
         for it in p.get("items", []):
             if it[2] not in HOMEPAGE_CL:
                 continue
             k = homepage_addr_key(it[4])
-            if not k:
-                continue
-            if k in by_addr and by_addr[k] != it[7]:
-                dup.add(k)
-            by_addr[k] = it[7]
-    by_addr = {k: v for k, v in by_addr.items() if v and k not in dup}
+            if k:
+                by_addr.setdefault(k, []).append([re.sub(r"\s", "", it[0]), it[7], it[2]])
+    by_addr = {k: sorted(v, key=lambda r: r[2]) for k, v in by_addr.items() if any(r[1] for r in v)}
     save("homepages.json", {"updated": now_kst(), "source": "건강보험심사평가원 병원정보서비스 홈페이지 주소", "items": out, "addr": by_addr})
     return len(out)
 
