@@ -333,6 +333,12 @@
     return fmt(v) + '명';
   }
 
+  // 지도 점 말풍선: 심평원에 홈페이지가 등록된 기관은 이름을 누르면 홈페이지가 새 탭으로 열림(2026-12-18)
+  function popName(o) {
+    return (o.u && /^https?:\/\//i.test(o.u))
+      ? '<a class="hn" href="' + esc(o.u) + '" target="_blank" rel="noopener noreferrer" title="홈페이지 새 탭으로 열기">' + esc(o.n) + '<span class="ext">↗</span></a>'
+      : '<b>' + esc(o.n) + '</b>';
+  }
   function renderMap(fit) {
     var h = hosp(st.h), r = st.r;
     var legend = TYPES.map(function (t) { return '<span><span class="dot" style="background:' + t.color + '"></span> ' + t.label + '</span>'; }).join('');
@@ -365,7 +371,7 @@
     draw.forEach(function (i) {
       var it = all[i];
       markers[i] = L.circleMarker([it.la, it.lo], { renderer: canvas, radius: sz[it.t], color: '#fff', weight: 1.2, fillColor: TYPE[it.t].color, fillOpacity: 0.95 })
-        .bindPopup('<b>' + esc(it.n) + '</b><br>' + TYPE[it.t].label + ' · ' + fmt(it.d) + 'm<br>' + esc(it.a)).addTo(layer);
+        .bindPopup(popName(it) + '<br>' + TYPE[it.t].label + ' · ' + fmt(it.d) + 'm<br>' + esc(it.a)).addTo(layer);
     });
     L.circleMarker([h.lat, h.lon], { radius: 10, color: '#fff', weight: 2, fillColor: '#c0392b', fillOpacity: 1 })
       .bindTooltip(esc(h.label) + (h.planned ? ' (개원 예정)' : '') + '<br>' + esc(h.addr) + (h.planned ? '<br>' + esc(h.planned) : '')).addTo(layer);
@@ -414,7 +420,7 @@
       var o = p[0];
       if (hideClinic && o.t === 'clinic') return;
       L.circleMarker([o.la, o.lo], { renderer: canvas, radius: SIZE_OUT[o.t], color: '#fff', weight: 0.8, fillColor: TYPE[o.t].color, fillOpacity: 0.5 })
-        .bindPopup('<b>' + esc(o.n) + '</b><br>' + TYPE[o.t].label + ' · ' + esc(h.label) + '에서 ' + kmText(p[1]) + ' (반경 밖)<br>' + esc(o.a), { autoPan: false }).addTo(outLayer);
+        .bindPopup(popName(o) + '<br>' + TYPE[o.t].label + ' · ' + esc(h.label) + '에서 ' + kmText(p[1]) + ' (반경 밖)<br>' + esc(o.a), { autoPan: false }).addTo(outLayer);
       shown++;
     });
     note.textContent = shown ? '반경 밖 의료기관 ' + fmt(shown) + '곳을 연한 점으로 표시 중입니다' + (hideClinic ? ' (화면 안 기관이 많아 의원은 숨김, 더 확대하면 표시)' : '') + '. 개수 표와 병원 목록은 반경 안 기준입니다.'
