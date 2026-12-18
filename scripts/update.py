@@ -665,7 +665,8 @@ def fetch_hira(params, label):
 
 def norm_url(u):
     """심평원 홈페이지 주소 정리: http(s) 주소만 남김"""
-    u = (u or "").strip()
+    u = (u or "").strip().rstrip(".,;")
+    u = re.sub(r"^(https?://)+(https?:?/{1,2})", lambda m: m.group(2).rstrip("/:") + "://", u, flags=re.I)  # http://http//a.kr → http://a.kr
     if not u or " " in u or "." not in u:
         return ""
     if not re.match(r"^https?://", u, re.I):
@@ -941,6 +942,80 @@ def build_compare(cfg, hosp):
     log("[비교] 부민병원 %d곳 반경 %dkm 비교표 생성" % (len(out["hospitals"]), COMPARE_RADIUS_M // 1000))
 
 
+# ---------------------------------------------------------------- 홈페이지 주소 점검(2026-12-18)
+# 매일 저장된 홈페이지 주소에 접속해 봄. 도메인이 아예 없는 주소(DNS 실패)가 이틀 연속이면 연결하지 않고,
+# 하위 주소가 404·410이면 사이트 첫 화면이 열릴 때 그 주소로 바꿈. 시간 초과·403 등은 해외 서버 차단일 수 있어 그대로 둠.
+LINK_DNS_DROP = 2
+
+
+def check_url(url, timeout=12):
+    try:
+        sp = urllib.parse.urlsplit(url)
+        host = sp.hostname or ""
+        try:
+            host.encode("ascii")
+        except UnicodeEncodeError:   # 한글 도메인은 퓨니코드로 바꿔 접속
+            url = urllib.parse.urlunsplit((sp.scheme, host.encode("idna").decode() + (":%d" % sp.port if sp.port else ""), sp.path, sp.query, sp.fragment))
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (link check)"})
+        import ssl
+        with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as r:
+            return r.status, ""
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+    except Exception as e:
+        s_ = repr(e)
+        if "Name or service not known" in s_ or "No address associated" in s_:
+            return -1, "dns"
+        return -1, "other"
+
+
+def load_overrides():
+    """data/homepage_overrides.json: 심평원에 없거나 틀린 홈페이지를 직접 지정 [{name, addr(주소 일부), url}]"""
+    return [o for o in load("homepage_overrides.json", {"items": []}).get("items", []) if o.get("name") and o.get("url")]
+
+
+def final_url(name, addr, url, lc, ov):
+    for o in ov:
+        if o["name"] == name and (not o.get("addr") or o["addr"] in str(addr)):
+            return norm_url(o["url"])
+    if not url:
+        return ""
+    e = lc.get(url) or {}
+    if e.get("dns", 0) >= LINK_DNS_DROP:
+        return ""
+    return e.get("fix") or norm_url(url)
+
+
+def links_step(cfg, status):
+    from concurrent.futures import ThreadPoolExecutor
+    hosp = load("hospitals.json", {})
+    lc = load("linkcheck.json", {})
+    urls = sorted({it[7] for p in (hosp.get("parts") or {}).values() for it in p.get("items", []) if it[7]})
+    if not urls:
+        raise RuntimeError("점검할 주소 없음")
+    with ThreadPoolExecutor(48) as ex:
+        res = dict(zip(urls, ex.map(check_url, urls)))
+    today, out, c = now_kst()[:10], {}, {"ok": 0, "dns": 0, "fixed": 0, "other": 0}
+    for url, (st, kind) in res.items():
+        e = dict(lc.get(url) or {})
+        e["dns"] = e.get("dns", 0) + 1 if kind == "dns" else 0
+        e["st"], e["d"] = st, today
+        e.pop("fix", None)
+        sp = urllib.parse.urlsplit(url)
+        if st in (404, 410) and sp.path not in ("", "/"):
+            root = "%s://%s/" % (sp.scheme, sp.netloc)
+            if 200 <= check_url(root)[0] < 400:
+                e["fix"] = root
+        out[url] = e
+        if 200 <= st < 400: c["ok"] += 1
+        elif e.get("fix"): c["fixed"] += 1
+        elif kind == "dns": c["dns"] += 1
+        else: c["other"] += 1
+    save("linkcheck.json", out)
+    status["links"] = {"updated": now_kst(), "count": len(urls), "result": c, "ok": True}
+    log("[홈페이지 점검] %d개: 정상 %d, 첫 화면으로 교체 %d, 도메인 없음 %d, 기타(차단·시간초과 등) %d" % (len(urls), c["ok"], c["fixed"], c["dns"], c["other"]))
+
+
 HOMEPAGE_CL = ("01", "11", "21", "28", "29")   # 홈페이지 연결 대상: 상급종합·종합병원·병원·요양병원·정신병원
 
 
@@ -957,10 +1032,12 @@ def homepage_addr_key(a):
 def build_homepages(hosp):
     """대시보드 탭의 기관명 → 심평원 등록 홈페이지(data/homepages.json). 같은 이름은 시군구로 구분"""
     out = {}
+    lc, ov = load("linkcheck.json", {}), load_overrides()
     for p in (hosp.get("parts") or {}).values():
         for it in p.get("items", []):
             if it[2] not in HOMEPAGE_CL:
                 continue
+            it = it[:7] + [final_url(it[0], it[4], it[7], lc, ov)] + it[8:]
             toks = str(it[4]).split()
             row = [it[7], toks[1] if len(toks) > 1 else "", toks[2] if len(toks) > 2 else ""]
             # '의료법인 ○○재단 부민병원'처럼 법인명이 붙은 이름은 법인명을 뺀 이름으로도 찾게 함
@@ -977,6 +1054,7 @@ def build_homepages(hosp):
         for it in p.get("items", []):
             if it[2] not in HOMEPAGE_CL:
                 continue
+            it = it[:7] + [final_url(it[0], it[4], it[7], lc, ov)] + it[8:]
             k = homepage_addr_key(it[4])
             if k:
                 by_addr.setdefault(k, []).append([re.sub(r"\s", "", it[0]), it[7], it[2]])
@@ -998,8 +1076,9 @@ def build_step(cfg, status):
     if hosp.get("version") == 3:
         keys = [t["key"] for t in cfg["types"]]
         fetched = [p["fetched"] for p in hosp["parts"].values()] or [None]
+        _lc, _ov = load("linkcheck.json", {}), load_overrides()
         inst = {"version": 3, "types": keys, "fetched_min": min(fetched), "fetched_max": max(fetched),
-                "items": [[it[0], keys.index(it[1]), it[4], round(it[5], 5), round(it[6], 5), it[7]]
+                "items": [[it[0], keys.index(it[1]), it[4], round(it[5], 5), round(it[6], 5), final_url(it[0], it[4], it[7], _lc, _ov)]
                           for k in sorted(hosp["parts"]) for it in hosp["parts"][k]["items"] if it[1] in keys]}
     elif hosp.get("version") == 2:
         for cid, c in hosp.get("clusters", {}).items():
@@ -1038,9 +1117,9 @@ def build_step(cfg, status):
 # ---------------------------------------------------------------- 실행
 
 def main():
-    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "eval", "population", "trend", "hospitals", "build"]
+    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "eval", "population", "trend", "hospitals", "links", "build"]
     if "all" in steps:
-        steps = ["boundary", "eval", "population", "trend", "hospitals", "build"]
+        steps = ["boundary", "eval", "population", "trend", "hospitals", "links", "build"]
     force = "--force" in sys.argv
     with open(path("config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
@@ -1073,6 +1152,8 @@ def main():
                 if not KEY and "HIRA_URL" not in os.environ:
                     raise RuntimeError("DATA_GO_KR_KEY 없음")
                 hospitals_step(cfg, status)
+            elif step == "links":
+                links_step(cfg, status)
             elif step == "eval":
                 if not KEY and "EVAL_URL" not in os.environ:
                     raise RuntimeError("DATA_GO_KR_KEY 없음")
