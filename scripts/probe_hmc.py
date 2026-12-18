@@ -3,13 +3,14 @@ import os, sys, json, collections
 os.environ["UPDATE_PY_IMPORT"] = "1"
 sys.path.insert(0, os.path.dirname(__file__))
 import update as u
+u.DOWN_LIMIT = 999
 B = "https://apis.data.go.kr/B550928/HmcSearchService/"
 out = {}
 tries = [("getRegnHmcList", {"siDoCd": "26", "pageNo": 1, "numOfRows": 50}),
          ("getRegnHmcList", {"siDoCd": "26", "siGunGuCd": "260", "pageNo": 1, "numOfRows": 50}),
          ("getRegnHmcList", {"pageNo": 1, "numOfRows": 5})]
 for op, p in tries:
-    st, tx = u.get_retry(B + op, p, op, tries=3)
+    st, tx = u.http_get(B + op, p, timeout=170)
     code, tot, its = u.hira_items(tx)
     f = collections.Counter(); ex = {}
     for it in its:
