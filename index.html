@@ -67,55 +67,98 @@
   .warn { background:#fff7e6; border:1px solid #f1d59a; color:#7a5a12; border-radius:8px; padding:8px 10px; font-size:12px; margin:8px 0; }
   footer { font-size:12px; color:var(--muted); padding:8px 0 40px; line-height:1.7; }
   .tt b { font-size:13px; }
+
+  /* 2026-12-18 배치·색 재구성: 왼쪽 조작판 + 오른쪽 지도, 금색 강조, 각진 버튼 (내용은 그대로) */
+  header { background:linear-gradient(120deg,#0F1F3D 0%,#14284B 55%,#1F3A68 100%); padding:22px 0 24px; border-bottom:4px solid #F2C14E; }
+  .hdr { display:flex; align-items:flex-end; gap:18px; }
+  .hdr-text { border-left:5px solid #F2C14E; padding-left:14px; }
+  header h1 { font-size:26px; letter-spacing:-.01em; }
+  .card { border:0; border-top:3px solid #14284B; box-shadow:0 2px 10px rgba(20,40,75,.07); border-radius:10px; }
+  h2 { color:#14284B; display:flex; align-items:baseline; gap:4px; }
+  h2::before { content:""; width:4px; height:15px; background:#F2C14E; border-radius:2px; margin-right:6px; align-self:center; }
+  .ctlmap { display:grid; grid-template-columns:330px minmax(0,1fr); gap:18px; align-items:start; }
+  .ctl { background:#F6F8FC; border:1px solid #E2E8F2; border-radius:10px; padding:14px; }
+  .ctl .row { display:block; margin:0 0 12px; }
+  .ctl .row .lbl { display:block; width:auto; font-size:11px; letter-spacing:.08em; color:#8A6A12; margin-bottom:6px; }
+  .ctl .row .lbl::after { content:""; display:block; width:22px; height:2px; background:#F2C14E; margin-top:3px; }
+  .ctl .row > span:not(.lbl) { display:flex; flex-wrap:wrap; gap:6px; }
+  .ctl .cby { display:flex; align-items:center; gap:6px; margin-top:6px; }
+  .pill { border-radius:6px; padding:6px 11px; border:1px solid #CBD5E3; background:#fff; }
+  .pill.on { background:#F2C14E; border-color:#E0AE2E; color:#14284B; font-weight:800; }
+  .chk { background:#fff; border:1px solid #E2E8F2; border-radius:6px; padding:4px 8px; margin:0; }
+  #map { height:640px; margin-top:0; border-radius:10px; }
+  .band .tiles { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .tile { border:0; background:linear-gradient(180deg,#F6F8FC,#EEF3FA); border-left:3px solid #1F5FAF; border-radius:8px; }
+  .tile .v { color:#14284B; }
+  th { background:#14284B; color:#fff; }
+  .scroll thead th { background:#14284B; }
+  th.sortable { cursor:pointer; user-select:none; }
+  th.sortable:hover { background:#1F3A68; }
+  th .si { color:#F2C14E; font-size:10px; margin-left:3px; }
+  tr.tot td { background:#FFF6DB; }
+  .agebox .lg { display:flex; gap:14px; font-size:12px; margin:0 0 6px; color:#2C3E57; font-weight:700; }
+  .agebox .lg i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  @media (max-width:980px) { .ctlmap { grid-template-columns:minmax(0,1fr); } #map { height:460px; } .band .tiles { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  @media (max-width:600px) { .band .tiles { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 </style>
 </head>
 <body>
 <header>
-  <div class="wrap">
-    <div class="eyebrow">NEARBY HOSPITALS</div>
-    <h1 id="title">병원 전국 지도</h1>
-    <p id="subtitle"></p>
+  <div class="wrap hdr">
+    <div class="hdr-text">
+      <div class="eyebrow">NEARBY HOSPITALS</div>
+      <h1 id="title">병원 전국 지도</h1>
+      <p id="subtitle"></p>
+    </div>
   </div>
 </header>
 
 <div class="wrap">
-  <section class="card">
-    <div class="note"><b>안내</b> 정신병원·치과(병원·의원)·한방(병원·한의원)은 넣지 않았습니다. 대학병원·종합병원·병원·요양병원·의원만 표시합니다.</div>
-    <div class="row"><span class="lbl">병원</span><span id="hospBtns"></span></div>
-    <div class="row"><span class="lbl">반경</span><span id="radBtns"></span></div>
-    <div class="row"><span class="lbl">표시</span><span id="typeChks"></span></div>
-    <div class="row"><span class="lbl">인구</span>
-      <label class="chk"><input type="checkbox" id="fillChk"> 행정동 색칠</label>
-      <span class="spacer"></span>
-      <span style="font-size:13px">색 기준</span>
-      <select id="colorBy">
-        <option value="pop">인구수</option>
-        <option value="old">60세 이상 비율</option>
-        <option value="density">인구밀도</option>
-      </select>
+  <section class="card ctlmap">
+    <aside class="ctl">
+      <div class="note"><b>안내</b> 정신병원·치과(병원·의원)·한방(병원·한의원)은 넣지 않았습니다. 대학병원·종합병원·병원·요양병원·의원만 표시합니다.</div>
+      <div class="row"><span class="lbl">병원</span><span id="hospBtns"></span></div>
+      <div class="row"><span class="lbl">반경</span><span id="radBtns"></span></div>
+      <div class="row"><span class="lbl">표시</span><span id="typeChks"></span></div>
+      <div class="row"><span class="lbl">인구</span>
+        <label class="chk"><input type="checkbox" id="fillChk"> 행정동 색칠</label>
+        <span class="cby"><span style="font-size:13px">색 기준</span>
+        <select id="colorBy">
+          <option value="pop">인구수</option>
+          <option value="old">60세 이상 비율</option>
+          <option value="density">인구밀도</option>
+        </select></span>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="legend" id="outNote"></div>
+    </aside>
+    <div class="mapcol">
+      <div id="dataWarn"></div>
+      <div id="map"></div>
     </div>
-    <div id="dataWarn"></div>
-    <div id="map"></div>
-    <div class="legend" id="legend"></div>
-    <div class="legend" id="outNote"></div>
   </section>
 
-  <div class="grid2">
+  <section class="card band">
+    <h2 id="popTitle">반경 인구</h2>
+    <div class="tiles" id="popTiles"></div>
+    <div class="note" style="margin-top:8px">반경 인구는 행정동 인구에 행정동 면적 중 반경 안에 든 비율을 곱해 더한 추정치입니다.</div>
+  </section>
+
+  <div class="grid2 g-age">
+    <section class="card">
+      <h2 id="ageTitle">연령대·성별 인구</h2>
+      <div id="ageChart"></div>
+    </section>
     <section class="card">
       <h2>반경별 병원 수<small>중심 병원 제외</small></h2>
       <table id="countTbl"></table>
-    </section>
-    <section class="card">
-      <h2 id="popTitle">반경 인구</h2>
-      <div class="tiles" id="popTiles"></div>
-      <div class="note" style="margin-top:8px">반경 인구는 행정동 인구에 행정동 면적 중 반경 안에 든 비율을 곱해 더한 추정치입니다.</div>
     </section>
   </div>
 
   <div class="grid2">
     <section class="card">
-      <h2 id="ageTitle">연령대·성별 인구</h2>
-      <div id="ageChart"></div>
+      <h2 id="dongTitle">반경에 걸친 행정동</h2>
+      <div class="scroll"><table id="dongTbl"></table></div>
     </section>
     <section class="card">
       <h2 id="listTitle">병원 목록</h2>
@@ -126,18 +169,13 @@
   </div>
 
   <section class="card">
-    <h2 id="trendTitle">시도 전체 인구 추이</h2>
-    <div id="trendBody"></div>
-  </section>
-
-  <section class="card">
     <h2 id="cmpTitle">병원 4곳 비교</h2>
     <div style="overflow:auto"><table id="cmpTbl"></table></div>
   </section>
 
   <section class="card">
-    <h2 id="dongTitle">반경에 걸친 행정동</h2>
-    <div class="scroll"><table id="dongTbl"></table></div>
+    <h2 id="trendTitle">시도 전체 인구 추이</h2>
+    <div id="trendBody"></div>
   </section>
 
   <footer id="footer"></footer>
@@ -281,6 +319,8 @@
     }).join('');
   }
   document.addEventListener('click', function (e) {
+    var dsh = e.target.closest('th[data-ds]');
+    if (dsh) { var k = dsh.dataset.ds, cur = st.dSort || { k: 'est', d: -1 }; st.dSort = { k: k, d: cur.k === k ? -cur.d : -1 }; renderDongs(); return; }
     var hn = e.target.closest('.hn');
     if (hn) { focusItem(parseInt(hn.dataset.i, 10)); return; }
     var b = e.target.closest('button');
@@ -470,21 +510,27 @@
     $('ageTitle').innerHTML = '연령대·성별 인구<small>' + esc(h.label) + ' ' + km(st.r) + '</small>';
     var labels = ['0~9세', '10대', '20대', '30대', '40대', '50대', '60대', '70대', '80대', '90세 이상'];
     var m = s.am.slice(0, 9).concat([s.am[9] + s.am[10]]), f = s.af.slice(0, 9).concat([s.af[9] + s.af[10]]);
+    // 2026-12-18 그래프 형태 변경: 연령대별 세로 막대(남·여 나란히), 막대에 마우스를 올리면 인원, 아래에 숫자 표
     var mx = Math.max.apply(null, m.concat(f)) || 1;
-    var W = 560, rowH = 26, top = 24, mid = W / 2, half = mid - 70, H = top + rowH * labels.length + 8;
-    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="연령대 성별 인구">';
-    svg += '<text x="' + (mid - 40) + '" y="14" text-anchor="end" font-size="12" fill="#4a78b5" font-weight="700">남자 ' + fmt(s.m) + '</text>';
-    svg += '<text x="' + (mid + 40) + '" y="14" font-size="12" fill="#c25a6b" font-weight="700">여자 ' + fmt(s.f) + '</text>';
-    for (var k = 0; k < labels.length; k++) {
-      var i = labels.length - 1 - k;
-      var y = top + k * rowH, wm = m[i] / mx * half, wf = f[i] / mx * half;
-      svg += '<rect x="' + (mid - 34 - wm) + '" y="' + (y + 4) + '" width="' + wm + '" height="' + (rowH - 9) + '" fill="#6d95c9" rx="2"></rect>';
-      svg += '<rect x="' + (mid + 34) + '" y="' + (y + 4) + '" width="' + wf + '" height="' + (rowH - 9) + '" fill="#e08a98" rx="2"></rect>';
-      svg += '<text x="' + mid + '" y="' + (y + 17) + '" text-anchor="middle" font-size="11" fill="#2C3E57">' + labels[i] + '</text>';
-      svg += '<text x="' + (mid - 38 - wm) + '" y="' + (y + 16) + '" text-anchor="end" font-size="10" fill="#5B6B82">' + fmt(m[i]) + '</text>';
-      svg += '<text x="' + (mid + 38 + wf) + '" y="' + (y + 16) + '" font-size="10" fill="#5B6B82">' + fmt(f[i]) + '</text>';
+    var CM = '#1F5FAF', CF = '#E0A526';
+    var W = 620, H = 250, L = 44, R = 8, T = 16, Bm = 34, pw = W - L - R, ph = H - T - Bm, gw = pw / labels.length, bw = Math.min(18, gw / 2 - 3);
+    var nice = function (v) { var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; };
+    var top = nice(mx), svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="연령대 성별 인구 막대그래프">';
+    for (var g = 0; g <= 4; g++) {
+      var gy = T + ph - ph * g / 4, gv = top * g / 4;
+      svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" stroke="' + (g ? '#E6EBF2' : '#9AA8BC') + '" stroke-width="1"></line>';
+      svg += '<text x="' + (L - 6) + '" y="' + (gy + 4) + '" text-anchor="end" font-size="10" fill="#7A879A">' + (gv >= 10000 ? (gv / 10000).toFixed(gv % 10000 ? 1 : 0) + '만' : fmt(gv)) + '</text>';
     }
-    $('ageChart').innerHTML = svg + '</svg>';
+    for (var i = 0; i < labels.length; i++) {
+      var cx = L + gw * i + gw / 2, hm = m[i] / top * ph, hf = f[i] / top * ph;
+      svg += '<rect x="' + (cx - bw - 1) + '" y="' + (T + ph - hm) + '" width="' + bw + '" height="' + hm + '" fill="' + CM + '" rx="3"><title>' + labels[i] + ' 남자 ' + fmt(m[i]) + '명</title></rect>';
+      svg += '<rect x="' + (cx + 1) + '" y="' + (T + ph - hf) + '" width="' + bw + '" height="' + hf + '" fill="' + CF + '" rx="3"><title>' + labels[i] + ' 여자 ' + fmt(f[i]) + '명</title></rect>';
+      svg += '<text x="' + cx + '" y="' + (H - Bm + 16) + '" text-anchor="middle" font-size="11" fill="#2C3E57">' + labels[i] + '</text>';
+    }
+    svg += '</svg>';
+    var tbl = '<details class="tview"><summary>연령대별 인원 숫자로 보기</summary><table><thead><tr><th class="l">연령대</th><th>남자</th><th>여자</th><th>합계</th></tr></thead><tbody>' +
+      labels.map(function (lb, i) { return '<tr><td>' + lb + '</td><td>' + fmt(m[i]) + '</td><td>' + fmt(f[i]) + '</td><td>' + fmt(m[i] + f[i]) + '</td></tr>'; }).join('') + '</tbody></table></details>';
+    $('ageChart').innerHTML = '<div class="agebox"><div class="lg"><span><i style="background:' + CM + '"></i>남자 ' + fmt(s.m) + '</span><span><i style="background:' + CF + '"></i>여자 ' + fmt(s.f) + '</span></div>' + svg + tbl + '</div>';
   }
   function renderList() {
     var h = hosp(st.h);
@@ -627,11 +673,15 @@
     var h = hosp(st.h);
     if (isNat()) { $('dongTitle').innerHTML = '반경에 걸친 행정동<small>' + esc(h.label) + ' 전국</small>'; $('dongTbl').innerHTML = '<tbody><tr><td class="l">' + '<div class="note">전국을 고르면 반경 인구, 연령대, 행정동 표는 계산하지 않습니다. 반경 100km까지 고르면 볼 수 있습니다. 전국과 시도 인구 흐름은 아래 시도 전체 인구 추이에서 볼 수 있습니다.</div>' + '</td></tr></tbody>'; return; }
     var s = stats(st.h, st.r);
-    $('dongTitle').innerHTML = '반경에 걸친 행정동<small>' + esc(h.label) + ' ' + km(st.r) + ' · ' + s.rows.length + '곳 · 반영 인구 많은 순</small>';
-    var body = s.rows.map(function (r) {
+    var ds = st.dSort || { k: 'est', d: -1 };
+    var rows = s.rows.slice().sort(function (a, b) { return (a[ds.k] - b[ds.k]) * ds.d; });
+    var KN = { pop: '동 인구', est: '반영 인구' };
+    $('dongTitle').innerHTML = '반경에 걸친 행정동<small>' + esc(h.label) + ' ' + km(st.r) + ' · ' + s.rows.length + '곳 · ' + KN[ds.k] + (ds.d < 0 ? ' 많은 순' : ' 적은 순') + '</small>';
+    var si = function (k) { return '<span class="si">' + (ds.k === k ? (ds.d < 0 ? '▼' : '▲') : '▲▼') + '</span>'; };
+    var body = rows.map(function (r) {
       return '<tr><td>' + esc(r.name) + '</td><td class="l">' + esc(r.sgg) + '</td><td>' + fmt(r.pop) + '</td><td>' + pct(r.w * 100) + '</td><td>' + fmt(r.est) + '</td></tr>';
     }).join('');
-    $('dongTbl').innerHTML = '<thead><tr><th>행정동</th><th class="l">시군구</th><th>동 인구</th><th>반경 안 비율</th><th>반영 인구</th></tr></thead><tbody>' + body +
+    $('dongTbl').innerHTML = '<thead><tr><th>행정동</th><th class="l">시군구</th><th class="sortable" data-ds="pop" title="눌러서 오름·내림 정렬">동 인구' + si('pop') + '</th><th>반경 안 비율</th><th class="sortable" data-ds="est" title="눌러서 오름·내림 정렬">반영 인구' + si('est') + '</th></tr></thead><tbody>' + body +
       '<tr class="tot"><td>합계</td><td></td><td></td><td></td><td>' + fmt(s.t) + '</td></tr></tbody>';
   }
   function renderWarn() {
