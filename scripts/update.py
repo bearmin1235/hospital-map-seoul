@@ -936,6 +936,16 @@ def build_compare(cfg, hosp):
 HOMEPAGE_CL = ("01", "11", "21", "28", "29")   # 홈페이지 연결 대상: 상급종합·종합병원·병원·요양병원·정신병원
 
 
+def homepage_addr_key(a):
+    """'부산광역시 서구 구덕로 179, (아미동)' → '서구|구덕로179' (화면 쪽 주소 찾기와 같은 규칙)"""
+    a = re.sub(r"\(.*?\)", " ", str(a or "")).replace(",", " ").strip()
+    a = re.sub(r"^\S*(특별시|광역시|특별자치시|특별자치도|통합특별시|도)\s+", "", a)
+    m = re.search(r"(\S+[시군구])\s+(?:\S+[구읍면]\s+)?(\S+?(?:로|길)(?:\s*\d+(?:번?길))?)\s*(\d+(?:-\d+)?)", a)
+    if not m:
+        return ""
+    return m.group(1) + "|" + re.sub(r"\s", "", m.group(2)) + m.group(3)
+
+
 def build_homepages(hosp):
     """대시보드 탭의 기관명 → 심평원 등록 홈페이지(data/homepages.json). 같은 이름은 시군구로 구분"""
     out = {}
@@ -952,7 +962,20 @@ def build_homepages(hosp):
                     out[k].append(row)
     # 홈페이지가 하나도 없는 이름은 빼고, 같은 이름의 홈페이지 없는 기관은 남겨 잘못 연결되지 않게 함
     out = {k: v for k, v in out.items() if any(r[0] for r in v)}
-    save("homepages.json", {"updated": now_kst(), "source": "건강보험심사평가원 병원정보서비스 홈페이지 주소", "items": out})
+    # 줄임 이름(예: '부산대')으로 적힌 표를 위해 주소(시군구|도로명+건물번호)로도 찾게 함. 같은 주소에 여러 기관이면 제외
+    by_addr, dup = {}, set()
+    for p in (hosp.get("parts") or {}).values():
+        for it in p.get("items", []):
+            if it[2] not in HOMEPAGE_CL:
+                continue
+            k = homepage_addr_key(it[4])
+            if not k:
+                continue
+            if k in by_addr and by_addr[k] != it[7]:
+                dup.add(k)
+            by_addr[k] = it[7]
+    by_addr = {k: v for k, v in by_addr.items() if v and k not in dup}
+    save("homepages.json", {"updated": now_kst(), "source": "건강보험심사평가원 병원정보서비스 홈페이지 주소", "items": out, "addr": by_addr})
     return len(out)
 
 
