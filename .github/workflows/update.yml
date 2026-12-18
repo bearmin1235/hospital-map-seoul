@@ -2,7 +2,9 @@ name: update-data
 
 on:
   schedule:
-    - cron: "17 18 * * *"
+    - cron: "17 18 * * *"   # 매일 03:17(한국시간) 정기 갱신
+    - cron: "17 3 * * *"    # 매일 12:17 보충 갱신(새벽에 실패한 단계만 다시)
+    - cron: "17 9 * * *"    # 매일 18:17 보충 갱신
   workflow_dispatch:
     inputs:
       steps:
@@ -28,6 +30,7 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           STEPS: ${{ github.event.inputs.steps || 'all' }}
+          CATCHUP: ${{ (github.event_name == 'schedule' && github.event.schedule != '17 18 * * *') && '1' || '' }}
         run: python3 -u scripts/update.py $STEPS
       - name: Commit results
         if: always()

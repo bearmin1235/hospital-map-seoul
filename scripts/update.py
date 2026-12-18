@@ -72,16 +72,32 @@ def clean(text):
 
 # ---------------------------------------------------------------- HTTP
 
-def http_get(url, params, timeout=150):
+DOWN_HOSTS = {}        # 주소별 연속 연결 실패 횟수
+DOWN_LIMIT = 4         # 연속 4번 연결이 안 되면 이번 실행에서는 그 주소 요청을 건너뜀(이전 자료 유지)
+
+
+def host_of(url):
+    return urllib.parse.urlsplit(url).netloc
+
+
+def http_get(url, params, timeout=90):
+    h = host_of(url)
+    if DOWN_HOSTS.get(h, 0) >= DOWN_LIMIT:
+        return -1, "요청 실패: %s 연결 불가로 이번 실행에서는 건너뜀" % h
     q = urllib.parse.urlencode(params)
     if KEY:
         q = "serviceKey=" + urllib.parse.quote(KEY, safe="%") + "&" + q
     try:
         with urllib.request.urlopen(url + "?" + q, timeout=timeout) as r:
+            DOWN_HOSTS[h] = 0
             return r.status, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
+        DOWN_HOSTS[h] = 0
         return e.code, e.read().decode("utf-8", "replace")
     except Exception as e:
+        DOWN_HOSTS[h] = DOWN_HOSTS.get(h, 0) + 1
+        if DOWN_HOSTS[h] == DOWN_LIMIT:
+            log("  [연결] %s 에 %d번 연속 연결 실패, 이번 실행에서는 이 주소 요청을 건너뜀" % (h, DOWN_LIMIT))
         return -1, "요청 실패: " + repr(e)[:200]
 
 
@@ -92,6 +108,8 @@ def get_retry(url, params, what, tries=5):
         STATE["since"] = time.time()
         st, tx = http_get(url, params)
         sec = int(time.time() - STATE["since"])
+        if "이번 실행에서는 건너뜀" in tx:
+            return st, tx
         if st == 200 and "ResourceLimitException" not in tx and "<resultCode>99<" not in tx:
             return st, tx
         log("  재시도 필요: %s status=%s (%d초) %s" % (what, st, sec, clean(tx)[:120].replace("\n", " ")))
@@ -965,9 +983,9 @@ def build_step(cfg, status):
 # ---------------------------------------------------------------- 실행
 
 def main():
-    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "population", "trend", "hospitals", "eval", "build"]
+    steps = [a for a in sys.argv[1:] if not a.startswith("-")] or ["boundary", "eval", "population", "trend", "hospitals", "build"]
     if "all" in steps:
-        steps = ["boundary", "population", "trend", "hospitals", "eval", "build"]
+        steps = ["boundary", "eval", "population", "trend", "hospitals", "build"]
     force = "--force" in sys.argv
     with open(path("config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
@@ -976,6 +994,12 @@ def main():
     threading.Thread(target=heartbeat, daemon=True).start()
     log("갱신 시작: " + ", ".join(steps))
     failed = []
+    if os.environ.get("CATCHUP") == "1":
+        today = now_kst()[:10]
+        done = [s_ for s_ in steps if s_ not in ("boundary", "build") and str((status.get(s_) or {}).get("updated", ""))[:10] == today
+                and s_ not in (status.get("errors") or {})]
+        steps = [s_ for s_ in steps if s_ not in done]
+        log("보충 실행: 오늘 이미 갱신된 단계 건너뜀 " + (", ".join(done) or "없음"))
     for i, step in enumerate(steps):
         log("===== 단계 %d/%d: %s =====" % (i + 1, len(steps), step))
         try:
