@@ -10,8 +10,8 @@ jobs:
       - uses: actions/checkout@v5
       - env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python3 -u scripts/probe_hmc.py
+        run: python3 -u scripts/probe_hmc2.py
       - run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add data/probe_hmc.json && git commit -m "probe hmc" && git pull --rebase -X theirs origin main && git push
+          git add data/probe_hmc2.json && git commit -m "probe hmc" && git pull --rebase -X theirs origin main && git push
