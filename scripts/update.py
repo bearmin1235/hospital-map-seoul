@@ -1025,6 +1025,9 @@ HMC_URL = os.environ.get("HMC_URL", "https://apis.data.go.kr/B550928/HmcSearchSe
 HMC_KINDS = ["상급종합병원", "종합병원", "병원", "의원", "치과병원", "치과의원", "보건기관", "한방병원", "한의원", "요양병원", "기타"]
 
 
+SIDO_ALIAS = {"전라남도": "전남광주통합특별시", "광주광역시": "전남광주통합특별시", "전라북도": "전북특별자치도", "강원도": "강원특별자치도"}
+
+
 def split_addr(a):
     """주소 → (시도, 시군구, 읍·면·동). 동은 괄호 안 첫 동 이름, 없으면 주소 속 읍·면"""
     a = re.sub(r"\s+", " ", str(a or "")).strip()
@@ -1033,14 +1036,12 @@ def split_addr(a):
     sgg = toks[1] if len(toks) > 1 else ""
     if len(toks) > 2 and re.search(r"[시군]$", sgg) and re.search(r"구$", toks[2]):
         sgg = sgg + " " + toks[2]
+    sido = SIDO_ALIAS.get(sido, sido)
     dong = ""
-    m = re.search(r"\(([^)]*)\)\s*$", a)
+    m = re.search(r"\(\s*([^,()\s]+?(?:동|\d+가|리|로))\s*[,)]", a)   # 주소 끝 괄호의 첫 동(예: '(마장동, 현대(아)상가)' → 마장동)
     if m:
-        for part in m.group(1).split(","):
-            part = part.strip()
-            if re.search(r"(동|가|리)$", part) and len(part) <= 10:
-                dong = re.sub(r"\d+가$", "", part) if re.search(r"동\d+가$", part) else part
-                break
+        part = m.group(1)
+        dong = re.sub(r"\d+가$", "", part) if re.search(r"동\d+가$", part) else part
     if not dong:
         m = re.search(r"\s(\S+[읍면])\s", " " + a + " ")
         if m:
